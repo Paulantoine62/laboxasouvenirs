@@ -230,7 +230,7 @@
   if (!jar || jar.dataset.go) return;
   jar.dataset.go = "1";
   var fill = jar.querySelector(".pa-jar__fill"), p = 6, t0 = Date.now(), fin = false;
-  function set(v) { fill.style.setProperty("--p", v + "%"); }
+  function set(v) { jar.style.setProperty("--p", v + "%"); }
   function done() {
     if (fin) return; fin = true;
     clearInterval(iv); set(100);
