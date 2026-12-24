@@ -1,11 +1,11 @@
 /**
- * P.A. Galerie — portail clients pour P.A. Création
+ * La Box à Souvenirs — portail clients pour La Box à Souvenirs
  * Cloudflare Workers + D1 (comptes/sélections) + R2 (photos)
  *
  * Rôles :
  *  - admin (photographe) : événements paramétrables, envoi des photos, comptes clients,
  *    codes invités, export CSV, téléchargement complet (ZIP).
- *  - client (mariés)     : connexion e-mail + mot de passe, galerie, sélection de N photos
+ *  - client (clients)     : connexion e-mail + mot de passe, galerie, sélection de N photos
  *    (quota album / quota tirages, comptés côté serveur), téléchargement de la sélection.
  *  - invité              : simple code, galerie + téléchargement selon le réglage de l'événement.
  *
@@ -92,22 +92,22 @@ const INIT_SQL = [
 /* Catalogue maison (aligné sur la page tarifs du site) — sert aux devis & factures */
 const CATALOG = [
   { g: "Formules", items: [
-    { l: "Formule Classique — préparatifs & mairie, cérémonie, photos de couple & de groupe, cocktail, galerie en ligne, déplacement jusqu'à 50 km offert", p: 995 },
-    { l: "Formule GOLD — tout la Classique + photo de groupe au drone offerte + soirée jusqu'à la pièce montée, galerie en ligne, déplacement jusqu'à 50 km offert", p: 1495 },
+    { l: "Formule Essentielle — 200 impressions instantanées, personnalisation du visuel, livraison, installation & retrait, galerie en ligne sécurisée", p: 250 },
+    { l: "Formule Premium — 400 impressions instantanées, personnalisation du visuel, livraison, installation & retrait, galerie en ligne sécurisée, déplacement offert (60 km autour de Saint-Omer)", p: 400 },
   ] },
-  { g: "Options", items: [
-    { l: "Borne photo — 400 tirages (avec La Box à Souvenirs)", p: 350 },
-    { l: "Borne photo seule (jusqu'à 400 tirages)", p: 250 },
-    { l: "Séance photo de couple (1 h)", p: 150 },
-    { l: "Toutes les photos en haute définition dans la galerie", p: 200 },
-    { l: "Heure supplémentaire le jour J", p: 100 },
-    { l: "Déplacement au-delà de 50 km (par km)", p: 0.4 },
+  { g: "Inclus & options", items: [
+    { l: "Personnalisation du visuel (incluse)", p: 0 },
+    { l: "Livraison, installation & retrait (inclus)", p: 0 },
+    { l: "Mini formation au fonctionnement (incluse)", p: 0 },
+    { l: "Galerie en ligne sécurisée (incluse)", p: 0 },
+    { l: "Assistance pendant l'événement (incluse)", p: 0 },
+    { l: "Déplacement au-delà de 60 km autour de Saint-Omer (par km, aller-retour)", p: 0.5 },
   ] },
 ];
-const STEP_DEFS = [["devis", "Devis & réservations"], ["contrat", "Contrat signé"], ["acompte", "Acompte reçu"], ["jourj", "Journée du mariage"], ["galerie", "Galerie livrée"], ["avis", "Votre avis"]];
+const STEP_DEFS = [["devis", "Devis & réservations"], ["contrat", "Contrat signé"], ["acompte", "Acompte reçu"], ["jourj", "Votre événement"], ["galerie", "Galerie livrée"], ["avis", "Votre avis"]];
 const WHATS = "33672515268";
-const CONTACT_MAIL = "contact@" + "pa" + "creation" + ".fr";
-const GOGLE_REVIEW = "https://urls.fr/NZ9LFl";
+const CONTACT_MAIL = "contact@laboxasouvenirs.fr";
+const GOGLE_REVIEW = "";
 /* --- Garde-fou stockage en ligne (R2) : plafond gratuit 10 Go, ne jamais payer --- */
 const R2_LIMITE = 10_000_000_000; /* 10 Go */
 let _r2usage = { at: 0, octets: 0 };
@@ -132,7 +132,7 @@ async function gardeFouStockage(BUCKET, need) {
   }
   return null;
 }
-/* les deux prénoms des mariés à partir du nom du dossier (« Sophie & Marc Evrard »), sinon le prénom du compte */
+/* les deux prénoms des clients à partir du nom du dossier (« Sophie & Marc Evrard »), sinon le prénom du compte */
 function prenoms(ev, u) {
   const f = (ev && ev.couple) ? String(ev.couple).split("&").map(x => x.trim().split(/[\s/]+/)[0]).filter(Boolean).slice(0, 2).join(" & ") : "";
   return f || (u && u.name ? String(u.name).trim().split(/\s+/)[0] : "");
@@ -149,8 +149,8 @@ function tutoSteps() {
 }
 /* e-mail pré-rempli envoyant au client le lien où il crée son profil */
 function inviteMailLink(link) {
-  const body = "Bonjour,\n\nMoi c'est Paul, votre photographe. J'ai préparé votre dossier photo.\n\nPour y accéder (devis, contrat, galerie, documents), ouvrez ce lien et choisissez vous-même votre mot de passe :\n\n" + link + "\n\nCe lien ne fonctionne qu'une fois — gardez-le précieusement. En cas de problème, répondez simplement à cet e-mail.\n\nÀ très bientôt,\nPaul — P.A. Création\nPhotographe mariage & drone · Saint-Omer (62)";
-  return `mailto:?subject=${encodeURIComponent("Votre accès à votre dossier photo — P.A. Création")}&body=${encodeURIComponent(body)}`;
+  const body = "Bonjour,\n\nNous avons préparé votre dossier La Box à Souvenirs (devis, contrat, galerie, documents).\n\nPour y accéder (devis, contrat, galerie, documents), ouvrez ce lien et choisissez vous-même votre mot de passe :\n\n" + link + "\n\nCe lien ne fonctionne qu'une fois — gardez-le précieusement. En cas de problème, répondez simplement à cet e-mail.\n\nÀ très bientôt,\nPaul & Etienne — La Box à Souvenirs\nLocation de borne photo · Saint-Omer (62)";
+  return `mailto:?subject=${encodeURIComponent("Votre accès à votre dossier photo — La Box à Souvenirs")}&body=${encodeURIComponent(body)}`;
 }
 function mailLink(txt) { return `mailto:${CONTACT_MAIL}?subject=${encodeURIComponent("Dossier photo — " + txt)}&body=${encodeURIComponent(txt + "\n\n(Précisez votre nom et la date de votre événement.)\n")}`; }
 function applyRemise(sub, r) { r = Math.min(90, Math.max(0, +r || 0)); return Math.round(sub * (1 - r / 100) * 100) / 100; }
@@ -237,7 +237,7 @@ async function ensureDb(env) {
   try { await env.DB.prepare(`ALTER TABLE events ADD COLUMN prep_json TEXT`).run(); } catch { }
   try { await env.DB.prepare(`ALTER TABLE events ADD COLUMN published INTEGER DEFAULT 0`).run(); } catch { }
   try { await env.DB.prepare(`ALTER TABLE photos ADD COLUMN categorie TEXT`).run(); } catch { }
-  for (const col of ["address TEXT", "phone TEXT", "duree TEXT", "start_t TEXT", "end_t TEXT", "acompte_pct INTEGER DEFAULT 20", "balance_due TEXT", "signed_key TEXT"]) {
+  for (const col of ["address TEXT", "phone TEXT", "duree TEXT", "start_t TEXT", "end_t TEXT", "acompte_pct INTEGER DEFAULT 30", "balance_due TEXT", "signed_key TEXT"]) {
     try { await env.DB.prepare(`ALTER TABLE contracts ADD COLUMN ${col}`).run(); } catch { }
   }
   for (const col of ["phone TEXT", "email2 TEXT", "phone2 TEXT", "invited INTEGER DEFAULT 0", "invite_token TEXT", "first_name TEXT", "last_name TEXT"]) {
@@ -291,7 +291,7 @@ async function login(env, email, password) {
   if (!u) return null;
   return (await pbkdf2(password, u.pass_salt)) === u.pass_hash ? u : null;
 }
-/* les deux e-mails d'un même compte (les 2 mariés) */
+/* les deux e-mails d'un même compte (les 2 clients) */
 function emailsOf(u) {
   const a = [];
   if (u && u.email) a.push(String(u.email).toLowerCase());
@@ -321,7 +321,7 @@ async function session(req, env) {
 
 /* ================= Pages ================= */
 
-const SITE_HOME = "https://www." + "pa" + "creation" + ".fr/";
+const SITE_HOME = "https://www.laboxasouvenirs.fr/";
 function initialsOf(u) {
   const src = (u && (u.first_name || u.name)) || (u && u.email ? String(u.email).split("@")[0] : "") || "";
   const parts = src.replace(/[^\p{L}\p{N} '-]+/gu, " ").trim().split(/[\s-]+/).filter(Boolean);
@@ -329,14 +329,14 @@ function initialsOf(u) {
   return (parts[0][0] + (parts[1] ? parts[1][0] : "")).toUpperCase();
 }
 function layout(title, body, opts = {}) {
-  const av = opts.avatar || (opts.nav === ADMIN_NAV ? `<span class="avatar avatar--logo" title="P.A. Création"><img src="${SITE_HOME}assets/img/logo-diaphragme.png" alt=""></span>` : "");
+  const av = opts.avatar || (opts.nav === ADMIN_NAV ? `<span class="avatar avatar--logo" title="La Box à Souvenirs"><img src="${SITE_HOME}assets/img/logo-box.png" alt=""></span>` : "");
   const logoutHtml = opts.logout ? `<form method="post" action="/logout" style="margin:0"><button class="btn ghost small" formmethod="post">Déconnexion</button></form>` : "";
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>P.A. Création — ${esc(title)}</title>
-<meta property="og:site_name" content="P.A. Création">
-<meta name="application-name" content="P.A. Création">
+<title>La Box à Souvenirs — ${esc(title)}</title>
+<meta property="og:site_name" content="La Box à Souvenirs">
+<meta name="application-name" content="La Box à Souvenirs">
 <meta name="robots" content="noindex">
-<link rel="icon" type="image/png" href="https://www.pacreation.fr/assets/img/logo-diaphragme.png">
+<link rel="icon" type="image/png" href="https://www.laboxasouvenirs.fr/assets/img/logo-box.png">
 <style>
 :root{--bg:#faf6f0;--ink:#231c16;--muted:#6f675e;--acc:#c9a24b;--acc2:#a9843c;--line:#e5dccf;--card:#fff;--blue:#3d6a8f;--r:12px;--sh:0 8px 24px rgba(38,34,30,.08)}
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55;font-size:15.5px}
@@ -465,7 +465,7 @@ html,body{max-width:100%;overflow-x:hidden}
 .cover-hero{position:relative;border-radius:var(--r);overflow:hidden;margin-bottom:1.2rem;box-shadow:var(--sh)}
 .cover-hero img{width:100%;max-height:340px;object-fit:cover;display:block}
 .cover-hero .legende{position:absolute;left:0;right:0;bottom:0;padding:2.2rem 1.3rem .9rem;background:linear-gradient(transparent,rgba(20,16,12,.82));color:#fff;font-family:Georgia,serif;font-size:1.55rem;letter-spacing:.02em}
-.cover-hero--plain{min-height:210px;display:flex;align-items:flex-end;background:#201b16 url("https://galerie.pacreation.fr/site-photo/450") center/cover}
+.cover-hero--plain{min-height:210px;display:flex;align-items:flex-end;background:#201b16 url("https://galerie.laboxasouvenirs.fr/site-photo/450") center/cover}
 .cover-hero--plain .legende{position:static;width:100%}
 .covergrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:.5rem;max-height:280px;overflow:auto;padding:.2rem}
 .covergrid form{margin:0}
@@ -497,7 +497,7 @@ table{width:100%;border-collapse:collapse;font-size:.92rem}
 td,th{padding:.5rem .6rem;border-bottom:1px solid var(--line);text-align:left}
 .muted{color:var(--muted);font-size:.9rem}
 .center{text-align:center}
-.hero-login{min-height:72vh;display:flex;align-items:center;background:#201b16 url("https://galerie.pacreation.fr/site-photo/450") center/cover;position:relative}
+.hero-login{min-height:72vh;display:flex;align-items:center;background:#201b16 url("https://galerie.laboxasouvenirs.fr/site-photo/450") center/cover;position:relative}
 .hero-login::after{content:"";position:absolute;inset:0;background:rgba(20,15,10,.55)}
 .hero-login .card{position:relative;z-index:1;max-width:420px;margin:2rem auto}
 .hero-login h1{color:var(--ink)}
@@ -509,9 +509,9 @@ td,th{padding:.5rem .6rem;border-bottom:1px solid var(--line);text-align:left}
 #toast.show{opacity:1}
 .bar{height:8px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:.5rem;display:none}
 .bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .2s}
-</style></head><body>
+</style></head><body><div id="bx-jar" aria-hidden="true"><div class="bx-jar__logo"><div class="bx-jar__fill"></div></div><span class="bx-jar__txt">La Box à Souvenirs</span></div><style>#bx-jar{position:fixed;inset:0;z-index:9998;background:#faf6f0;display:grid;place-items:center;gap:16px;transition:opacity .4s ease;animation:bxj-auto 3.2s ease forwards}@keyframes bxj-auto{0%,60%{opacity:1}100%{opacity:0;visibility:hidden;pointer-events:none}}#bx-jar.bx-hide{opacity:0;visibility:hidden;pointer-events:none;animation:none}.bx-jar__logo{position:relative;width:132px;height:132px;border-radius:50%;overflow:hidden;border:5px solid #fff;box-shadow:0 12px 34px rgba(38,34,30,.22)}.bx-jar__logo::before{content:"";position:absolute;inset:0;background:url("https://www.laboxasouvenirs.fr/assets/img/logo-box.png") center/cover no-repeat;filter:grayscale(1) opacity(.35)}.bx-jar__logo::after{content:"";position:absolute;inset:0;z-index:2;background:url("https://www.laboxasouvenirs.fr/assets/img/logo-box.png") center/cover no-repeat;clip-path:inset(calc(100% - var(--p,0%)) 0 0 0)}.bx-jar__fill{position:absolute;left:-12%;right:-12%;bottom:-4px;height:var(--p,0%);z-index:1;border-radius:44% 48% 0 0/16% 16% 0 0;background:linear-gradient(180deg,rgba(255,238,196,0),rgba(240,196,110,.38) 45%,rgba(222,166,74,.5))}.bx-jar__txt{font-family:Georgia,serif;font-size:1.05rem;letter-spacing:.04em;color:#6b5f52}</style><script>(function(){var j=document.getElementById("bx-jar");if(!j||j.dataset.go)return;j.dataset.go="1";var p=6,t0=Date.now(),fin=0;function set(v){j.style.setProperty("--p",v+"%")}function done(){if(fin)return;fin=1;clearInterval(iv);set(100);setTimeout(function(){j.classList.add("bx-hide");setTimeout(function(){j.remove()},520)},250)}var iv=setInterval(function(){p=Math.min(92,p+Math.max(1,(93-p)*0.05)+0.7);set(p);if(Date.now()-t0>4500)done()},70);if(document.readyState==="complete")done();else window.addEventListener("load",done)})();</script>
 <header class="top"><div class="wrap">
-<a class="brand" href="${SITE_HOME}"><img src="${SITE_HOME}assets/img/logo-diaphragme.png" alt="">P.A. Création${title && title !== "Portail" ? `<span class="brand-sub">${esc(String(title).replace(/ \d+.*$/, ""))}</span>` : ""}</a>
+<a class="brand" href="${SITE_HOME}"><img src="${SITE_HOME}assets/img/logo-box.png" alt="">La Box à Souvenirs${title && title !== "Portail" ? `<span class="brand-sub">${esc(String(title).replace(/ \d+.*$/, ""))}</span>` : ""}</a>
 <span class="spacer"></span><span class="headright">${av}<span class="mn">${opts.nav || `<span class="muted">${esc(opts.who || "")}</span>`}${logoutHtml}</span></span>${(opts.nav || opts.logout) ? `<button class="mnav-toggle" aria-label="Ouvrir le menu" aria-expanded="false" onclick="var d=document.getElementById('mnav');if(d){d.classList.toggle('open');this.setAttribute('aria-expanded',String(d.classList.contains('open')))}"><span></span><span></span><span></span></button>` : ""}
 </div>${(opts.nav || opts.logout) ? `<nav class="mnav-drop" id="mnav">${opts.nav || ""}${logoutHtml}</nav>` : ""}</header>
 ${body}
@@ -532,7 +532,7 @@ function portalPage(msg) {
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:1.2rem;max-width:880px;margin:auto;width:100%">
     <div class="card" style="padding:2rem 1.8rem">
       <h3 style="font-size:1.25rem;margin:0 0 .4rem">Vous êtes invité</h3>
-      <p class="muted" style="margin:0 0 1.1rem">Entrez le code que vous ont transmis les mariés.</p>
+      <p class="muted" style="margin:0 0 1.1rem">Entrez le code que vous ont transmis les clients.</p>
       <form method="post" action="/guest"><input name="code" placeholder="Code d'accès" style="text-transform:uppercase;letter-spacing:.2em;font-weight:700" required autocomplete="off"><p style="margin:.9rem 0 0"><button class="btn" style="width:100%">Accéder à la galerie</button></p></form>
     </div>
     <div class="card" style="padding:2rem 1.8rem">
@@ -544,7 +544,7 @@ function portalPage(msg) {
   </div>
   <p class="center" style="margin-top:auto;padding-top:1.6rem;font-size:.72rem;color:#fff;opacity:.55">
     <details style="display:inline-block;text-align:left">
-      <summary style="cursor:pointer;opacity:.8;font-size:.72rem">Accès photographe</summary>
+      <summary style="cursor:pointer;opacity:.8;font-size:.72rem">Accès loueurs</summary>
       <form method="post" action="/login" style="margin-top:.7rem">
         <input name="email" type="email" placeholder="e-mail" required style="width:min(220px,100%);padding:.35rem .6rem" autocomplete="username">
         <input name="pass" type="password" placeholder="mot de passe" required style="width:min(220px,100%);padding:.35rem .6rem;margin-top:.4rem" autocomplete="current-password">
@@ -629,9 +629,9 @@ async function espacePage(s) {
   return layout("Mon espace", `
 <div class="wrap" style="padding:1.6rem 1rem 3rem;max-width:900px">
   <div class="cover-hero${cover ? "" : " cover-hero--plain"}">${cover ? `<img src="/p/${cover.id}/preview" alt="">` : ""}<div class="legende">${ev && cd && cd.past && !ev.published ? `Toutes nos félicitations !<div class="cdsub">Votre galerie sera mise en ligne très prochainement — vos photos sont en cours de tri et de retouche.</div>` : `Bonjour ${esc(firstName || "vous")}${cd && cd.big ? ` <span class="cd">${cd.big}</span>` : ""}${cd && cd.sub ? `<div class="cdsub">${cd.sub}</div>` : ""}`}</div></div>
-  ${ev ? `<p class="muted" style="margin-top:-.3rem">Dossier <b>${esc(ev.couple)}</b>${ev.wedding_date ? ` · mariage du ${esc(ev.wedding_date)}` : ""}</p>` : `<div class="card" style="border-left:4px solid var(--acc)">Votre compte est créé ✓ Je vais le relier à votre dossier — vous recevrez un e-mail dès que vos documents et votre galerie y apparaîtront.</div>`}
+  ${ev ? `<p class="muted" style="margin-top:-.3rem">Dossier <b>${esc(ev.couple)}</b>${ev.wedding_date ? ` · événement du ${esc(ev.wedding_date)}` : ""}</p>` : `<div class="card" style="border-left:4px solid var(--acc)">Votre compte est créé ✓ Je vais le relier à votre dossier — vous recevrez un e-mail dès que vos documents et votre galerie y apparaîtront.</div>`}
   ${ev && cd && cd.past && !ev.published ? `<div class="card" style="border-left:4px solid var(--acc)"><h3>Vos photos arrivent !</h3>
-    <p class="muted" style="margin-bottom:.6rem">Votre mariage du ${esc(String(ev.wedding_date).slice(8, 10) + "/" + String(ev.wedding_date).slice(5, 7) + "/" + String(ev.wedding_date).slice(0, 4))} est passé — je trie, je sélectionne et je retouche déjà vos plus belles images. La galerie s'ouvrira ici même dès la livraison — vous recevrez un e-mail.</p>
+    <p class="muted" style="margin-bottom:.6rem">Votre événement du ${esc(String(ev.wedding_date).slice(8, 10) + "/" + String(ev.wedding_date).slice(5, 7) + "/" + String(ev.wedding_date).slice(0, 4))} est passé — vos photos sont en cours de préparation. La galerie s'ouvrira ici même dès la livraison — vous recevrez un e-mail.</p>
     <p style="margin:0" class="muted">L'avis Google ne vous sera demandé qu'une fois la galerie ouverte — chaque chose en son temps, les photos d'abord.</p>
   </div>` : ""}
   ${ev ? `<div class="card"><h3>Où en est votre prestation ?</h3><div class="tl">${tl}</div>
@@ -655,8 +655,8 @@ async function espacePage(s) {
     </div>
   </div>
   <div class="card" style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap">
-    <img src="${SITE_HOME}assets/img/logo-diaphragme.png" alt="Logo P.A. Création" style="width:60px;height:60px;border-radius:50%;object-fit:cover;background:#fff;border:2px solid var(--acc);padding:4px">
-    <div style="flex:1;min-width:200px"><b style="font-size:1.05rem">Paul · P.A. Création</b><br><span class="muted">Une question sur votre dossier ? Écrivez-moi, je réponds en direct.</span></div>
+    <img src="${SITE_HOME}assets/img/logo-box.png" alt="Logo La Box à Souvenirs" style="width:60px;height:60px;border-radius:50%;object-fit:cover;background:#fff;border:2px solid var(--acc);padding:4px">
+    <div style="flex:1;min-width:200px"><b style="font-size:1.05rem">Paul · La Box à Souvenirs</b><br><span class="muted">Une question sur votre dossier ? Écrivez-moi, je réponds en direct.</span></div>
     <div style="display:flex;gap:.5rem;flex-wrap:wrap"><a class="btn small ghost" href="${waLink("Bonjour, j'ai une question sur mon dossier.")}" target="_blank" rel="noopener">WhatsApp</a> <a class="btn small ghost" href="${mailLink("Bonjour, j'ai une question sur mon dossier.")}">E-mail</a></div>
   </div>
   ${ev && ev.guest_code ? `<div class="card" id="partage"><h3>Partager votre galerie avec vos invités</h3>
@@ -676,7 +676,7 @@ async function espacePage(s) {
     var st = ${JSON.stringify((ORIGIN || "https://" + "") + "/ — code : " + (ev ? ev.guest_code : ""))};
     var sb = document.getElementById('sharebtn');
     if (sb) sb.onclick = function () {
-      if (navigator.share) { navigator.share({ title: "Notre galerie P.A. Création", text: st }).catch(function () { }); }
+      if (navigator.share) { navigator.share({ title: "Notre galerie La Box à Souvenirs", text: st }).catch(function () { }); }
       else if (navigator.clipboard) { navigator.clipboard.writeText(st).then(function () { toast("Lien et code copiés — collez où vous voulez !"); }); }
       else { toast(st); }
     };
@@ -714,7 +714,7 @@ async function espacePage(s) {
     <form method="post" action="/espace/avis">
       <div class="row"><div style="max-width:180px"><label>Votre note</label><select name="stars"><option>5 — Parfait</option><option>4</option><option>3</option><option>2</option><option>1</option></select></div></div>
       <label>Vos mots (quelques lignes suffisent)</label><textarea name="text" rows="4" required placeholder="Ce que vous avez apprécié, un souvenir, un détail qui a fait la différence…"></textarea>
-      <p style="margin-top:.8rem"><button class="btn">Publier mon avis</button> <span class="muted">Visible par moi seul ; avec votre accord, je pourrai le montrer à de futurs mariés.</span></p>
+      <p style="margin-top:.8rem"><button class="btn">Publier mon avis</button> <span class="muted">Visible par moi seul ; avec votre accord, je pourrai le montrer à de futurs clients.</span></p>
     </form>
   </div>` : ""}
   <div id="tutopop" style="display:none"><div class="box">
@@ -765,7 +765,7 @@ function docCss() {
 }
 function docHead(titre, ref, dateTxt) {
   const d = "pa" + "creation";
-  return `${docCss()}<div class="doc"><div class="dochead"><img src="https://www.pacreation.fr/assets/img/logo-diaphragme.png" alt=""><div><b>P.A. Création</b><br><span class="muted" style="font-size:.8rem">Photographe mariage &amp; drone · Saint-Omer (62)<br>SIRET 909 041 378 00011 · contact@${d}.fr · 06 72 51 52 68</span></div></div>
+  return `${docCss()}<div class="doc"><div class="dochead"><img src="https://www.laboxasouvenirs.fr/assets/img/logo-box.png" alt=""><div><b>La Box à Souvenirs</b><br><span class="muted" style="font-size:.8rem">Location de borne photo · Saint-Omer (62)<br>SIRET 949 787 618 00014 · contact@${d}.fr · 06 72 51 52 68</span></div></div>
 <h1>${titre} ${esc(ref)}</h1><p class="muted" style="margin-top:0">Émis le ${esc(dateTxt || "")}</p>`;
 }
 function docClientBlock(name, email, phone, evDate, venue, email2, phone2) {
@@ -778,7 +778,7 @@ function docItemsTable(items) {
   return `<table><thead><tr><th>Prestation</th><th style="width:70px;text-align:center">Qté</th><th style="width:110px;text-align:right">P.U.</th><th style="width:110px;text-align:right">Total</th></tr></thead>
   <tbody>${items.map(x => `<tr><td>${esc(x.l)}</td><td style="text-align:center">${x.q}</td><td style="text-align:right">${money(x.p)}</td><td style="text-align:right">${money(x.q * x.p)}</td></tr>`).join("")}</tbody></table>`;
 }
-const DOC_LEGAL = `TVA non applicable, art. 293 B du CGI (franchise en base de TVA). P.A. Création — SIRET 909 041 378 00011.`;
+const DOC_LEGAL = `TVA non applicable, art. 293 B du CGI (franchise en base de TVA). La Box à Souvenirs — SIRET 949 787 618 00014.`;
 function docQuotePage(q, isAdmin, conId, accLink) {
   const items = parseItems(q.items);
   const sub = itemsTotal(items);
@@ -825,102 +825,71 @@ function docContractPage(c, signedView, isAdmin) {
   const sub = itemsTotal(items);
   const total = +c.total || sub;
   const remNote = sub - total > 0.5 ? ` (${money(sub)} moins une remise accordée de ${money(sub - total)})` : "";
-  const pct = c.acompte_pct || 20;
+  const pct = c.acompte_pct || 30;
   const ac = Math.round(total * pct) / 100;
   const urlSign = ORIGIN + "/sign/" + c.token;
   return layout("Contrat " + c.id, `${docCss()}
 <div class="ct">
-  <div class="band">CONTRAT</div>
+  <div class="band">CONTRAT DE LOCATION DE BORNE PHOTO</div>
   <div class="parties">
-    <p><b>Entre P.A. Création</b><br>Ci-dessous désigné « le Photographe »<br>SIRET 909 041 378 00011 · Saint-Omer (62)</p>
-    <p style="margin-top:.6rem"><b>Et ${f(c.client_name, "Mme & Mr X")}</b><br>Ci-dessous désignés « les Clients »<br>Demeurants : ${f(c.address)} · Port : ${f(c.phone)}</p>
+    <p><b>Entre La Box à Souvenirs</b> — EARL Antoine Paul<br>SARL au capital de 5 000 € — gérants : Paul Antoine &amp; Etienne Boulloze<br>Ci-dessous désigné « le Loueur »<br>22 rue de Westrecques, 62500 Lebinghe · SIRET 949 787 618 00014 · RCUS Arras 444 031 000<br>Tél. 06.25.19.60.03 · laboxasouvenirs@gmail.com</p>
+    <p style="margin-top:.6rem"><b>Et ${f(c.client_name, "Mme & Mr X")}</b><br>Ci-dessous désigné « le Locataire »<br>Demeurant : ${f(c.address)} · Port : ${f(c.phone)}</p>
     <p style="margin-top:.8rem;text-transform:uppercase;letter-spacing:.05em">Il a été expressément convenu et accepté ce qui suit :</p>
   </div>
-  <h2>Article 1 <span>– Objet du contrat</span></h2>
-  <p>Les Clients mandater le Photographe pour réaliser une séance photographique mariage de ${f(c.duree, "X")} heures.</p>
-  <h2>Article 2 <span>– Déroulement de la prestation</span></h2>
-  <p>La prestation sera réalisée le ${f(c.event_date, "00/00/0000")}, à ${f(c.venue, "[nom de la ville]")} de ${f(c.start_t, "00:00")} à ${f(c.end_t, "00:00")}.</p>
+  <h2>Article 1 <span>– Objet et durée de la location</span></h2>
+  <p>Le Loueur donne en location au Locataire, qui accepte, une borne photo avec son contenu (papier photo, encres, accessoires). La location est consentie pour l'événement du ${f(c.event_date, "00/00/0000")}, à ${f(c.venue, "[lieu]")} de ${f(c.start_t, "00:00")} à ${f(c.end_t, "00:00")}. Le matériel est livré et installé par le Loueur (ou son représentant) 30 minutes avant le début de l'événement, et retiré à l'issue convenue, selon inventaire contradictoire signé à la livraison. Si l'événement est avancé, le Locataire doit prévenir le Loueur dès qu'il le sait ; le matériel doit rester accessible jusqu'au retrait effectif.</p>
+  <p>La borne doit rester à plat, à l'intérieur, à l'abri des intempéries et de toute source de chaleur, et sous la surveillance du Locataire pendant toute la durée de la location.</p>
+  <h2>Article 2 <span>– Conditions d'utilisation</span></h2>
+  <p>Sont strictement interdits : l'utilisation après 23 h 00, l'utilisation dans le cadre de manifestations publiques ou à des fins commerciales ou illicites, le déplacement de la borne pendant son fonctionnement, toute fixation, perçage, peinture ou décoration non prévus par le Loueur, ainsi que l'ouverture du meuble technique. Le Locataire s'engage à respecter la mini formation au fonctionnement remise à la livraison.</p>
   <h2>Article 3 <span>– Prix</span></h2>
-  <p>La prestation sera réalisée pour un prix de ${f(money(total), "X €")}${remNote}.</p>
-  <p>Il comprend les frais de déplacement, le travail de prise de vue et le travail de postproduction.</p>
-  <p>Ne sont pas compris certains frais annexes éventuels liés à la réalisation de la prestation, comme, par exemple, les frais de stationnement, entrées, péages, etc., qui sont à la charge des Clients.</p>
-  <p>De sa propre initiative, ou à la demande des Clients, le Photographe pourra traiter quelques photos, en plus du traitement habituel, d'une façon particulière (noir et blanc), dans la limite d'environ 5 % du nombre total des photos.</p>
-  <p>Toute demande spécifique au-delà des 5 % sera facturée à un tarif horaire.</p>
-  <p>Toute modification au présent contrat entraînant la modification du prix convenu fera l'objet de la rédaction d'un nouveau contrat.</p>
-  <h2>Article 4 <span>– Modalité de paiements et moyens de paiement</span></h2>
-  <p>Les Clients versent un acompte de ${f(String(pct) + " %", "__ %")} ce jour, soit ${f(money(ac), "__ €")}. La date de la prestation sera réservée dès la réception du paiement. Le solde, soit ${f(money(total - ac), "X €")} sera réglé au plus tard avant la remise des photos numériques${c.balance_due ? `, et au plus tard le ${f(c.balance_due)}` : ""}. Le taux des pénalités (par jour) de retard est égal à 10 % du solde à régler. Les moyens de paiements acceptés sont les chèques à l'ordre de « Paul ANTOINE », les virements bancaires au compte du Photographe et les paiements en espèces.</p>
+  <p>La location est consentie pour un prix de ${f(money(total), "X €")}${remNote}.</p>
+  <p>Sont compris : la personnalisation du visuel, la livraison, l'installation et le retrait, la mini formation au fonctionnement et la galerie en ligne sécurisée.</p>
+  <p>Ne sont pas compris les frais annexes éventuels (stationnement, péages, etc.). Frais de déplacement : 0,50 € par kilomètre aller-retour depuis Saint-Omer au-delà des 60 km offerts, outre carburant et péages éventuels.</p>
+  <h2>Article 4 <span>– Modalités de paiement</span></h2>
+  <p>Le Locataire verse un dépôt de réservation de ${f(String(pct) + " %", "__ %")} ce jour, soit ${f(money(ac), "__ €")}. La date de l'événement est réservée dès la réception du paiement : la réservation devient ferme et définitive à la signature du présent contrat et au versement de ce dépôt. En cas de personnalisation particulière du meuble ou du visuel, une avance de 80 % est demandée à la signature. Le solde, soit ${f(money(total - ac), "X €")}, est exigible avant la livraison. Tout retard de paiement entraîne une pénalité calculée au taux d'intérêt légal majoré de cinq points, sans mise en demeure préalable. Les moyens de paiement acceptés sont les virements bancaires au compte du Loueur, les chèques et les espèces.</p>
   <h2>Article 5 <span>– Annulation</span></h2>
-  <p>En cas d'impossibilité majeure pour le Photographe d'assurer lui-même la prestation convenue, il en informera les Clients qui obtiendront un remboursement de l'acompte versé.</p>
-  <h2>Article 6 <span>– Obligations des Clients</span></h2>
-  <p>Les Clients reconnaissent avoir engagé le Photographe en grande partie en raison de son style photographique auquel ils adhérent : ils lui laissent toute liberté pour réaliser le reportage et éditer les photos selon sa seule inspiration.</p>
-  <p><b>Les Clients sont responsables d'obtenir l'autorisation de photographier la cérémonie dans les lieux de culte ou tout autre lieu où cela peut se révéler nécessaire</b> (lieux privés, par exemple) : en l'absence d'autorisation, le Photographe ne pourra être tenu responsable de l'inexécution de sa mission dans ces lieux. Les Clients s'engagent à tout mettre en œuvre pour faciliter le travail du Photographe, comme par exemple (liste non limitative) :</p>
-  <p>– lui présenter avant les cérémonies les personnes de la famille proche (parents, grands parents, frères et sœurs, etc.) et toute autre personne que le Photographe aurait à connaître pour la bonne exécution de sa prestation<br>
-  – lui expliquer, le cas échéant, les situations familiales délicates pour lui éviter de commettre des impairs<br>
-  – la remise d'un « guide de l'événement » détaillant les moments-clés spécifiques à ce mariage pour lesquels les Clients souhaiteraient des photos, comme tout autre évènement ou chronologie spécifique que le Photographe aurait à connaître. Dans ce cadre, la coopération d'une personne désignée par les Clients pour aider le Photographe dans sa mission est souhaitée.<br>
-  – l'organisation des lieux ainsi que la consigne donnée à la famille et tous les invités de ne pas gêner le Photographe dans son travail<br>
-  – la constitution d'une liste des groupes à photographier, avec un coordinateur affecté à l'organisation de cette prise de vue</p>
-  <h2>Article 7 <span>– Obligations du Photographe</span></h2>
-  <p>Le Photographe s'engage :</p>
-  <p>– à mettre toute son expérience et sa sensibilité artistique au service du reportage du mariage visé par le présent contrat.<br>
-  – à réaliser son reportage avec toute la discrétion voulue et à mettre tous les moyens techniques en œuvre pour mener la reportage à bonne fin<br>
-  – à photographier tous les évènements spécifiques à ce mariage et toutes les personnes importantes, dès lors que ceux-ci lui auront été désignés.<br>
-  – à fournir des supports de qualité professionnelle<br>
-  – à livrer l'intégralité des photos qu'il estime à la hauteur de la prestation sous 30 jours après le mariage (format web + HD).</p>
-  <p>En cas de perte, de vol ou de destruction des images prises dans le cadre de ce contrat, le Photographe s'engage à restituer toutes les sommes perçues au titre de sa prestation.</p>
-  <p>Le Photographe conserve les fichiers pendant 1 an après la date du mariage.</p>
-  <h2>Article 8 <span>– Délais</span></h2>
-  <p>Les photos sont mises en ligne (galerie privée) sur le site du Photographe au maximum 30 jours après la date de la dernière séance de prise de vue. Elles y resteront à disposition pendant 1 an, renouvelable une fois sur simple demande.</p>
-  <h2>Article 9 <span>– Propriété intellectuelle et droit d'auteur</span></h2>
-  <p><b>Principes</b></p>
-  <p>L'auteur d'une œuvre jouit d'un droit de propriété exclusif dès sa création (article L.111-1 et L.123-1 du code de la propriété intellectuelle).</p>
-  <p>Le droit moral permet à l'auteur de jouir du droit au respect de son nom, de sa qualité et de son œuvre (article L.121-1). Il s'agit d'un droit illimité, inaliénable et perpétuel.</p>
-  <p>Le droit au respect de l'œuvre protège l'intégrité de l'œuvre qui ne doit être ni modifiée, ni dénaturée. Toute reproduction d'image est illégale. Le droit patrimonial permet à l'auteur d'obtenir une rémunération pour l'exploitation de son œuvre et de décider de quelle façon elle sera exploitée.</p>
-  <p><b>Application</b></p>
-  <p>Les photos sont la propriété du Photographe et peuvent être utilisées sur ses supports de communication.</p>
-  <p>Les images fournies aux Clients ne peuvent être utilisées que dans un cadre familial, à titre strictement personnel et privé.</p>
-  <p>Cependant, le Photographe autorise les Clients à reproduire et diffuser ses images sur les réseaux sociaux, blog personnel, site ou support d'information locale ou générale dès lors que les Clients :</p>
-  <p>– mentionnent le nom du Photographe, sous une forme ou sous une autre (ex. : @pacreation ou « Photographe : PA Création »). Cette mention doit figurer au regard de chaque photo dans des conditions permettant, sans ambiguïté ni confusion, l'identification de l'auteur et de la photographie (pour un ensemble de photos, un « crédit photo » peut suffire)<br>
-  – s'engagent à ne pas modifier les images (couleurs, contrastes, recadrage, etc.), pour quelque raison que ce soit</p>
-  <p>Si les clients souhaitent dépasser ces cadres, ils devront adresser une demande en ce sens au Photographe en étant très précis sur les conditions de cette utilisation (étendue de leur exploitation, destination par exemple, supports, durée, etc.). Il pourra être demandé une compensation financière en rapport avec l'usage des images sur lesquelles portent cette demande. Les clients s'engagent à respecter scrupuleusement l'utilisation déclarée. Toute autre utilisation, réutilisation, extension d'utilisation devra faire l'objet, pour être licite, d'une nouvelle demande d'autorisation préalable et du paiement de nouveaux droits.</p>
-  <h2>Article 10 <span>– Droit des personnes représentées (droit à l'image)</span></h2>
-  <p>Les Clients sont informés que le Photographe pourra utiliser certaines photos prises lors du reportage.</p>
-  <p>Cette diffusion répond à un certain nombre de critères très stricts que le Photographe s'engage à respecter :</p>
-  <p>– Elle ne concerne que la seule promotion de l'activité du photographe : il s'agit de ne montrer que des photos mettant en valeur son travail et lui permettant de promouvoir et développer son activité<br>
-  – Elle ne concerne que des supports d'une durée de vie limitée (galeries de sites internet, pages professionnelles des réseaux sociaux, expositions)<br>
-  – Dans le respect des textes, aucune photo susceptible de porter atteinte à la réputation des personnes représentées, ou risquant de leur nuire d'une façon quelconque, ne sera diffusée.<br>
-  – Aucun nom ou lieu ne sera divulgué</p>
-  <p>Pour toute autre utilisation, le Photographe devra obtenir un accord écrit des Clients.</p>
+  <p>Toute annulation doit être notifiée par écrit (e-mail ou courrier). En cas d'annulation survenant plus de 60 jours avant l'événement, 20 % du dépôt de réservation sont remboursés. En cas d'annulation à 60 jours ou moins de l'événement, le dépôt de réservation reste acquis au Loueur en totalité.</p>
+  <h2>Article 6 <span>– Obligations du Locataire</span></h2>
+  <p>Le Locataire s'engage à utiliser la borne en bon père de famille, à assurer l'entretien courant pendant la location (papier photo, encres, recharge), à signaler immédiatement tout dysfonctionnement au Loueur (06.25.19.60.03), et à informer les personnes présentes que des photos sont prises et imprimées par la borne.</p>
+  <h2>Article 7 <span>– État du matériel et caution</span></h2>
+  <p>Le matériel est restitué en bon état, conformément à l'inventaire contradictoire signé à la livraison. Une caution est demandée à la livraison sous la forme d'un chèque non encaissé, restitué après retrait et vérification du matériel complet et en bon état. Tout manquement, détérioration, perte ou dysfonctionnement dû à une utilisation non conforme est à la charge du Locataire. Tout retard de restitution est facturé 15 € par heure entamée, majoré de 120 € de frais, sans préjudice de l'immobilisation du matériel pour les locations suivantes.</p>
+  <h2>Article 8 <span>– Assurance et responsabilité</span></h2>
+  <p>Le Loueur déclare son matériel assuré « tous risques locateur ». Le Locataire est responsable de plein droit de tous les dommages, dégradations, pertes, vols et de tous préjudices causés aux tiers du fait de l'utilisation de la borne pendant la durée de la location, y compris par les personnes présentes à l'événement.</p>
+  <h2>Article 9 <span>– Résiliation et force majeure</span></h2>
+  <p>En cas de manquement grave de l'une des parties à ses obligations, l'autre partie pourra résilier le contrat huit (8) jours après l'envoi d'une mise en demeure par lettre recommandée avec accusé de réception restée sans effet. Les intempéries ne sont pas un cas de force majeure pour une installation convenue à l'intérieur. En cas de force majeure, les obligations sont suspendues ; à défaut d'accord amiable, il appartiendra aux tribunaux ou à la loi d'en fixer les conséquences.</p>
+  <h2>Article 10 <span>– Photographies, données et propriété</span></h2>
+  <p>Le matériel loué reste la propriété exclusive du Loueur ; le Locataire s'interdit de le céder, sous-louer, nantir ou saisir, et de le faire sortir du lieu de l'événement sans accord. Les photos réalisées par les invités leur appartiennent ; le Loueur conserve l'accès à la galerie en ligne au titre de la maintenance technique et de la remise des fichiers, et s'interdit toute utilisation commerciale des images des invités sans autorisation écrite.</p>
   <h2>Article 11 <span>– Descriptif</span></h2>
   <div class="desc">
-    <p>Date du reportage : ${f(c.event_date, "00/00/0000")}</p>
-    <p>Montant de la prestation : ${f(money(total), "X €")}</p>
-    <p>Un dépôt d'arrhes de ${f(money(ac), "X €")} est versé à la date du ${f((c.created || "").slice(0, 10), "00/00/0000")}.</p>
-    <p>Modalité de paiement : Chèque / Virement</p>
-    <p>Le solde, soit ${f(money(total - ac), "X €")} sera réglé à la remise du support des photos, soit au maximum le ${f(c.balance_due, "00/00/2000")}.</p>
+    <p>Date de l'événement : ${f(c.event_date, "00/00/0000")}</p>
+    <p>Lieu : ${f(c.venue, "[lieu]")}</p>
+    <p>Montant de la location : ${f(money(total), "X €")}</p>
+    <p>Un dépôt de réservation de ${f(money(ac), "X €")} est versé à la date du ${f((c.created || "").slice(0, 10), "00/00/0000")}.</p>
+    <p>Modalité de paiement : Chèque / Virement / Espèces (chèque de caution non encaissé)</p>
+    <p>Le solde, soit ${f(money(total - ac), "X €")}, sera réglé avant la livraison.</p>
   </div>
-  <p style="margin-top:1.2rem">Le présent contrat a été établi le ${f((c.created || "").slice(0, 10), "00/00/2000")} en autant d'exemplaires que de parties.</p>
+  <p style="margin-top:1.2rem">Le présent contrat, soumis au droit français, a été établi le ${f((c.created || "").slice(0, 10), "00/00/2000")} en trois exemplaires originaux. En cas de litige, et à défaut d'accord amiable, le tribunal du siège du Loueur est seul compétent.</p>
   <p><b>SIGNATURES</b></p>
   <div class="sign">
-    <div><b>Du Photographe</b>${c.signed_at ? "" : ""}</div>
-    <div><b>Des Clients</b>précédée de la mention « Bon pour accord »${c.signed_at ? `<p style="margin-top:.6rem;font-family:Georgia,serif;font-size:1.05rem">Bon pour accord<br><b>${esc(c.signed_name)}</b><br><span class="muted" style="font-size:.75rem">signé électroniquement le ${esc((c.signed_at || "").slice(0, 16))}</span></p>` : ""}</div>
+    <div><b>Du Loueur</b></div>
+    <div><b>Du Locataire</b>précédée de la mention « Bon pour accord »${c.signed_at ? `<p style="margin-top:.6rem;font-family:Georgia,serif;font-size:1.05rem">Bon pour accord<br><b>${esc(c.signed_name)}</b><br><span class="muted" style="font-size:.75rem">signé électroniquement le ${esc((c.signed_at || "").slice(0, 16))}</span></p>` : ""}</div>
   </div>
   <p class="legal">${DOC_LEGAL}</p>
 </div>
 ${isAdmin && !c.signed_at ? `<div class="wrap"><div style="max-width:820px;margin:0 auto 1rem;background:#fbf4e4;border:1px solid var(--acc);border-radius:10px;padding:1rem"><b>Lien de signature à transmettre au client :</b>
     <p style="margin:.5rem 0;word-break:break-all"><code>${esc(urlSign)}</code> <button class="btn ghost small" onclick="navigator.clipboard.writeText('${esc(urlSign)}');toast('Lien copié')">Copier</button></p>
-    <a class="btn small" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("Bonjour ! Voici votre contrat à signer en ligne (il suffit de taper votre nom en bas de page) : " + urlSign)}">Envoyer par WhatsApp</a> <a class="btn small ghost" href="/sign/${esc(c.token)}">Voir la page de signature</a></div></div>` : ""}
+    <a class="btn small" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("Bonjour ! Voici votre contrat de location à signer en ligne (il suffit de taper votre nom en bas de page) : " + urlSign)}">Envoyer par WhatsApp</a> <a class="btn small ghost" href="/sign/${esc(c.token)}">Voir la page de signature</a></div></div>` : ""}
 ${c.signed_at ? `<p class="wrap center" style="margin-bottom:1.6rem"><span class="card" style="display:inline-block;border-left:4px solid var(--acc)">Contrat signé par <b>${esc(c.signed_name)}</b> le ${esc((c.signed_at || "").slice(0, 16))} ✓ ${c.signed_key ? `<a class="btn small ghost" href="/archive/c/${c.id}">Copie signée archivée</a>` : ""}</span></p>` : ""}
-${signedView ? `<div class="wrap"><form method="post" action="/sign/${c.token}" style="max-width:640px;margin:0 auto 2rem" class="card"><h3>Signature électronique</h3><p class="muted" style="margin-top:0">En application de l'article 1366 du Code civil, la saisie de votre nom complet accompagnée de la case à cocher ci-dessous vaut signature électronique.</p><label>Je soussigné(e), nom complet *</label><input name="signed_name" required placeholder="Prénom et nom"><p style="margin-top:.7rem"><label style="display:flex;gap:.5rem;align-items:flex-start;font-weight:500"><input type="checkbox" name="accept" value="1" required style="width:auto;margin-top:.25rem"> J'ai lu l'intégralité du contrat et j'accepte ses conditions (dont l'acompte). Ma saisie du nom ci-dessus vaut signature.</label></p><p style="margin-top:.9rem"><button class="btn">Signer le contrat</button></p></form></div>` : ""}
+${signedView ? `<div class="wrap"><form method="post" action="/sign/${c.token}" style="max-width:640px;margin:0 auto 2rem" class="card"><h3>Signature électronique</h3><p class="muted" style="margin-top:0">En application de l'article 1366 du Code civil, la saisie de votre nom complet accompagnée de la case à cocher ci-dessous vaut signature électronique.</p><label>Je soussigné(e), nom complet *</label><input name="signed_name" required placeholder="Prénom et nom"><p style="margin-top:.7rem"><label style="display:flex;gap:.5rem;align-items:flex-start;font-weight:500"><input type="checkbox" name="accept" value="1" required style="width:auto;margin-top:.25rem"> J'ai lu l'intégralité du contrat de location et j'accepte ses conditions (dépôt de réservation, entretien, caution, assurance). Ma saisie du nom ci-dessus vaut signature.</label></p><p style="margin-top:.9rem"><button class="btn">Signer le contrat</button></p></form></div>` : ""}
 <p class="center" style="margin-bottom:2.4rem"><button class="btn ghost small" onclick="window.print()">Imprimer / PDF</button> <a class="btn ghost small" href="${isAdmin ? "/admin/devis" : "/espace"}">← Retour</a></p>`);
 }
-
 function loginPage(msg) {
   return layout("Connexion", `
 <section class="hero-login"><div class="card">
   <h1>Votre galerie en ligne</h1>
-  <p class="muted">${msg || "Espace privé des clients de P.A. Création."}</p>
+  <p class="muted">${msg || "Espace privé des clients de La Box à Souvenirs."}</p>
   <div class="tabbtns">
-    <button id="tb1" class="on" onclick="tab(1)">Compte client / photographe</button>
+    <button id="tb1" class="on" onclick="tab(1)">Compte client / loueurs</button>
     <button id="tb2" onclick="tab(2)">Code invité</button>
   </div>
   <form id="f1" method="post" action="/login">
@@ -929,11 +898,11 @@ function loginPage(msg) {
     <p style="margin-top:1rem"><button class="btn" type="submit">Se connecter</button></p>
   </form>
   <form id="f2" method="post" action="/guest" style="display:none">
-    <label for="code">Code d'accès reçu par le photographe</label>
+    <label for="code">Code d'accès reçu par les loueurs</label>
     <input id="code" name="code" required style="text-transform:uppercase;letter-spacing:.25em;font-weight:700" maxlength="12">
     <p style="margin-top:1rem"><button class="btn" type="submit">Accéder aux photos</button></p>
   </form>
-  <p class="muted" style="margin-top:1rem">Besoin d'aide ? <a href="mailto:contact.pacreation@gmail.com">contact.pacreation@gmail.com</a></p>
+  <p class="muted" style="margin-top:1rem">Besoin d'aide ? <a href="mailto:laboxasouvenirs@gmail.com">laboxasouvenirs@gmail.com</a></p>
   <p class="muted" style="font-size:.8rem;margin:.6rem 0 0">Échanges chiffrés (SSL) · mots de passe hachés · photos stockées en Union européenne · <a href="/legal">mentions &amp; confidentialité</a></p>
 </div></section>
 <script>function tab(n){document.getElementById('f1').style.display=n===1?'':'none';document.getElementById('f2').style.display=n===2?'':'none';document.getElementById('tb1').classList.toggle('on',n===1);document.getElementById('tb2').classList.toggle('on',n===2)}</script>`);
@@ -944,21 +913,21 @@ function legalPage() {
 <div class="wrap" style="padding:1.6rem 1rem 3rem;max-width:760px">
   <div class="card">
     <h3>Mentions légales</h3>
-    <p><b>P.A. Création</b> — entreprise individuelle de photographie, Paul Antoine, Saint-Omer (62), France.<br>
-    E-mail : <a href="mailto:contact.pacreation@gmail.com">contact.pacreation@gmail.com</a> · Tél / WhatsApp : 06 72 51 52 68 · SIRET : 909 041 378 00011.</p>
+    <p><b>La Box à Souvenirs</b> — entreprise individuelle de photographie, Paul Antoine, Saint-Omer (62), France.<br>
+    E-mail : <a href="mailto:laboxasouvenirs@gmail.com">laboxasouvenirs@gmail.com</a> · Tél / WhatsApp : 06 72 51 52 68 · SIRET : 949 787 618 00014.</p>
     <p>Hébergement de cette galerie : Cloudflare Inc. — exécution et stockage sur centres de données de l'<b>Union européenne</b>. Site vitrine : GitHub Pages.</p>
-    <p>Photographies : © P.A. Création — toute reproduction ou diffusion sans accord écrit est interdite (Code de la propriété intellectuelle). Les fichiers livrés sont cédés pour usage privé uniquement.</p>
+    <p>Photographies : © La Box à Souvenirs — toute reproduction ou diffusion sans accord écrit est interdite (Code de la propriété intellectuelle). Les fichiers livrés sont cédés pour usage privé uniquement.</p>
   </div>
   <div class="card">
     <h3>Protection de vos données (RGPD)</h3>
     <ul>
       <li><b>Compte client</b> : e-mail, nom affiché et sélections de photos — uniquement pour vous livrer vos images. Mot de passe <b>haché</b> (PBKDF2), jamais lisible.</li>
-      <li><b>Codes invités</b> : accès lecture (et téléchargement si activé), révocables à tout moment par le photographe.</li>
+      <li><b>Codes invités</b> : accès lecture (et téléchargement si activé), révocables à tout moment par les loueurs.</li>
       <li><b>Aucun cookie publicitaire</b>, aucun traceur tiers, aucune revente de données.</li>
       <li><b>Sécurité</b> : chiffrement SSL/TLS sur toutes les pages, accès protégé par identifiant ou code, serveurs européens.</li>
       <li><b>Durée</b> : galerie et photos supprimées après livraison et clôture de la prestation (sur simple demande également).</li>
     </ul>
-    <p>Vos droits (accès, rectification, effacement, opposition) : écrivez à <a href="mailto:contact.pacreation@gmail.com">contact.pacreation@gmail.com</a> — réponse sous 30 jours. Réclamation possible auprès de la CNIL (cnil.fr).</p>
+    <p>Vos droits (accès, rectification, effacement, opposition) : écrivez à <a href="mailto:laboxasouvenirs@gmail.com">laboxasouvenirs@gmail.com</a> — réponse sous 30 jours. Réclamation possible auprès de la CNIL (cnil.fr).</p>
   </div>
   <p><a href="/">← Retour à la connexion</a></p>
 </div>`, { who: "Informations légales" });
@@ -1062,8 +1031,8 @@ async function galleryPage(s, mode) {
   ${photos.length ? `<div id="grid">${sectionsHtml}</div>` : `<div class="card center muted">Les photos arrivent bientôt — à très vite !</div>`}
   ${mode === "client" && ev.published && !galAvis ? `<div id="popav" style="display:none"><div class="box">
     <h2>Votre galerie est en ligne !</h2>
-    <p>Merci pour votre confiance. Si cette aventure vous a plu, un petit mot sur Google m'aide énormément à faire connaître mon travail — deux minutes chrono.</p>
-    <p style="margin:1rem 0 0;display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap"><a class="btn" target="_blank" rel="noopener" href="${GOGLE_REVIEW}">Laisser un avis Google ↗</a><button class="btn ghost" id="avok">Plus tard</button></p>
+    <p>Merci pour votre confiance. Si cette aventure vous a plu, un petit mot sur Google nous aide énormément à faire connaître notre travail — deux minutes chrono.</p>
+    <p style="margin:1rem 0 0;display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap">${GOGLE_REVIEW ? `<a class="btn" target="_blank" rel="noopener" href="${GOGLE_REVIEW}">Laisser un avis Google ↗</a>` : ""}<button class="btn ghost" id="avok">Plus tard</button></p>
   </div></div>` : ""}
   <div id="lb" aria-hidden="true"><div class="lbbar"></div><button class="close" aria-label="Fermer">×</button><button class="navig prev" aria-label="Précédente">‹</button><img alt=""><button class="navig next" aria-label="Suivante">›</button></div>
   <script>
@@ -1158,7 +1127,7 @@ async function fav(id,btn){
 /* Injection minimaliste des liaisons Cloudflare pour les fonctions de rendu */
 let DB, BUCKET, ENV, ORIGIN;
 
-/* Pré-catégories = étapes de la journée de mariage (modifiables ici) */
+/* Pré-catégories = étapes de la journée de événement (modifiables ici) */
 const PHOTO_CATS = ["Préparatifs", "Cérémonie", "Cocktail", "Portrait de couple", "Soirée", "Drone", "Famille", "Détails & décor"];
 function bindEnv(env) { DB = env.DB; BUCKET = env.BUCKET; ENV = env; }
 async function env_Photos(eventId) {
@@ -1203,6 +1172,7 @@ async function adminHome() {
   ${nDemandes ? `<div class="card" style="border-left:4px solid var(--acc);display:flex;align-items:center;gap:1rem;flex-wrap:wrap"><b>${nDemandes} demande${nDemandes > 1 ? "s" : ""} de devis à traiter</b><span class="muted">reçues via le formulaire du site</span><a class="btn small" style="margin-left:auto" href="/admin/demandes">Ouvrir les demandes</a></div>` : ""}
   ${attenteFact.length ? `<div class="card" style="border-left:4px solid #b3402e;display:flex;align-items:center;gap:1rem;flex-wrap:wrap"><b>${attenteFact.length} dossier${attenteFact.length > 1 ? "s" : ""} attendent une facture</b><span class="muted">le client a demandé « création de la facture »</span>${attenteFact.map(e => ` <a class="btn small" href="/admin/event/${e.id}">${esc(e.couple)}</a>`).join("")}</div>` : ""}
   <div class="card">
+    <p style="font-family:Georgia,serif;font-size:1.25rem;margin:0 0 .4rem"><b>Bonjour Paul &amp; Etienne</b></p>
     <h3>Pilotage — votre activité en un coup d'œil</h3>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7rem;margin:.6rem 0 .9rem">
       <a href="/admin/demandes" class="card center" style="margin:0;padding:.9rem;text-decoration:none"><div style="font-size:1.7rem;font-weight:800;color:${nDemandes ? "var(--acc2)" : "var(--ink)"}">${nDemandes}</div><span class="muted">demandes du site à traiter</span></a>
@@ -1229,8 +1199,8 @@ async function adminHome() {
     <h3>Nouvel événement</h3>
     <form method="post" action="/admin/event/new">
       <div class="row">
-        <div><label>Noms du couple *</label><input placeholder="Prénom & Prénom — les deux prénoms s'affichent chez les mariés" name="couple" required placeholder="Jeanne & Rémi"></div>
-        <div><label>Date du mariage</label><input name="wedding_date" type="date"></div>
+        <div><label>Nom du client *</label><input placeholder="Prénom & Prénom (ou raison sociale)" name="couple" required placeholder="Jeanne & Rémi"></div>
+        <div><label>Date du événement</label><input name="wedding_date" type="date"></div>
       </div>
       <p style="margin-top:.9rem"><button class="btn">Créer l'événement</button></p>
     </form>
@@ -1251,7 +1221,7 @@ async function adminUsers(msg, invUser) {
           <input name="phone" placeholder="tél. 1" value="${esc(u.phone || "")}" style="width:100px;padding:.25rem .45rem;font-size:.78rem">
           <input name="phone2" placeholder="tél. 2" value="${esc(u.phone2 || "")}" style="width:100px;padding:.25rem .45rem;font-size:.78rem">
           <button class="btn small ghost">Enregistrer</button></form>` : ""}</td>
-      <td>${u.role === "admin" ? '<span class="badge">photographe</span>' : `<span class="badge blue">client</span> <form method="post" action="/admin/client/${u.id}/attach" style="display:inline-flex;gap:.35rem;margin-left:.4rem;flex-wrap:wrap;align-items:center">${attSel(u.event_id)}<button class="btn small ${u.event_id ? "ghost" : ""}">${u.event_id ? "Changer de dossier" : "Relier au dossier"}</button></form>${u.event_id ? "" : ` <span class="muted" style="font-size:.8rem">relier = accès à ce dossier et à sa galerie</span>`}`}</td>
+      <td>${u.role === "admin" ? '<span class="badge">loueurs</span>' : `<span class="badge blue">client</span> <form method="post" action="/admin/client/${u.id}/attach" style="display:inline-flex;gap:.35rem;margin-left:.4rem;flex-wrap:wrap;align-items:center">${attSel(u.event_id)}<button class="btn small ${u.event_id ? "ghost" : ""}">${u.event_id ? "Changer de dossier" : "Relier au dossier"}</button></form>${u.event_id ? "" : ` <span class="muted" style="font-size:.8rem">relier = accès à ce dossier et à sa galerie</span>`}`}</td>
       <td style="text-align:right;white-space:nowrap">
         ${u.role === "client" ? `
           ${u.invited && u.invite_token ? `<a class="btn small" href="${inviteMailLink(ORIGIN + "/activer/" + u.invite_token)}">Renvoyer le lien</a> <a class="btn small ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("Bonjour ! Voici votre accès à votre dossier photo (choisissez vous-même votre mot de passe) : " + ORIGIN + "/activer/" + u.invite_token)}">WhatsApp</a> ` : ""}
@@ -1324,7 +1294,7 @@ async function adminSelection(q) {
   <p><a href="/admin/site">← Onglet Site</a></p>
   <div class="card" style="border-left:4px solid var(--acc2)">
     <b>Tape une photo pour la retirer du site — retape pour la remettre</b>
-    <div class="muted">Les photos masquées restent enregistrées (rien n'est supprimé), elles n'apparaissent plus sur pacreation.fr. Garde uniquement les photos qui font vendre : émotions nettes, lumière soignée. Une photo un peu floue, une ambiance de soirée, un doublon : tape dessus. <b>${nbVisible} photo(s) visible(s) sur ${sps.length}</b>.</div>
+    <div class="muted">Les photos masquées restent enregistrées (rien n'est supprimé), elles n'apparaissent plus sur laboxasouvenirs.fr. Garde uniquement les photos qui font vendre : émotions nettes, lumière soignée. Une photo un peu floue, une ambiance de soirée, un doublon : tape dessus. <b>${nbVisible} photo(s) visible(s) sur ${sps.length}</b>.</div>
   </div>
   <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin:1rem 0">
     <select id="fsel" style="width:auto;padding:.4rem">
@@ -1356,8 +1326,8 @@ document.querySelectorAll('.selcell').forEach(function(b){b.addEventListener('cl
 </script>`, { nav: ADMIN_NAV, logout: true });
 }
 
-/* ================= Chiffre d'affaires, agenda des mariages, contacts (admin) ================= */
-/* regle de la maison : un mariage dont le devis est accepte/signe entre dans l'agenda ;
+/* ================= Chiffre d'affaires, agenda des événements, contacts (admin) ================= */
+/* regle de la maison : un événement dont le devis est accepte/signe entre dans l'agenda ;
    s'il a un acompte encaisse, il est « valide » et compte dans le CA de SON annee. */
 async function syncAgenda() {
   const rows = (await DB.prepare(`SELECT e.id, e.couple, e.wedding_date, e.acompte,
@@ -1415,7 +1385,7 @@ async function adminCA(msg) {
   const pillA = (a) => estValide(a) ? `<span class="pill ok">Validé</span>` : `<span class="pill">En attente</span>`;
   const table = `<div class="card" style="overflow-x:auto">
     <table>
-      <tr><th>Date</th><th>Couple / client</th><th>Lieu</th><th>Notes</th><th>Statut</th><th style="text-align:right">Tarif</th><th style="text-align:right">Acompte</th><th style="text-align:right">Borne</th><th style="text-align:right">Reste dû</th><th></th></tr>
+      <tr><th>Date</th><th>Client</th><th>Lieu</th><th>Notes</th><th>Statut</th><th style="text-align:right">Tarif</th><th style="text-align:right">Acompte</th><th style="text-align:right">Borne</th><th style="text-align:right">Reste dû</th><th></th></tr>
       ${rows.length ? rows.map(a => `<tr>
         <td style="white-space:nowrap">${a.adate ? new Date(a.adate + "T12:00:00").toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" }) : "—"}</td>
         <td><b>${esc(a.client || "—")}</b>${a.event_id ? ` <a class="muted" style="font-size:.78rem" href="/admin/event/${a.event_id}">→ galerie</a>` : ""}</td>
@@ -1426,9 +1396,9 @@ async function adminCA(msg) {
         <td style="text-align:right">${money(+a.acompte || 0)}</td>
         <td style="text-align:right">${+a.borne ? money(+a.borne) : "—"}</td>
         <td style="text-align:right">${estValide(a) ? money(Math.max(0, (+a.tarif || 0) - (+a.acompte || 0))) : "—"}</td>
-        <td style="white-space:nowrap;text-align:right"><a class="btn ghost small" href="/admin/agenda/${a.id}">Modifier</a> <form style="display:inline" method="post" action="/admin/agenda/${a.id}/delete" onsubmit="return confirm('Supprimer ce mariage de l\'agenda ?')"><button class="btn ghost small">✕</button></form></td>
-      </tr>`).join("") : `<tr><td colspan="10" class="muted center">Aucun mariage en ${an} — ajoute-en un ci-dessous, ou accepte un devis + saisis l'acompte sur la fiche du mariage.</td></tr>`}
-      ${rows.length ? `<tr style="border-top:2px solid var(--acc2)"><td colspan="5"><b>${an}</b> — ${valide.length} mariage(s) validé(s)${attente.length ? `, ${attente.length} en attente` : ""}</td><td style="text-align:right"><b>${money(ca)}</b>${caBorne ? `<br><span class="muted" style="font-size:.78rem">dont bornes ${money(caBorne)}</span>` : ""}</td><td style="text-align:right">${money(encaisse)}</td><td></td><td style="text-align:right"><b>${money(valide.reduce((t, a) => t + Math.max(0, (+a.tarif || 0) - (+a.acompte || 0)), 0))}</b></td><td></td></tr>` : ""}
+        <td style="white-space:nowrap;text-align:right"><a class="btn ghost small" href="/admin/agenda/${a.id}">Modifier</a> <form style="display:inline" method="post" action="/admin/agenda/${a.id}/delete" onsubmit="return confirm('Supprimer ce événement de l\'agenda ?')"><button class="btn ghost small">✕</button></form></td>
+      </tr>`).join("") : `<tr><td colspan="10" class="muted center">Aucun événement en ${an} — ajoute-en un ci-dessous, ou accepte un devis + saisis l'acompte sur la fiche du événement.</td></tr>`}
+      ${rows.length ? `<tr style="border-top:2px solid var(--acc2)"><td colspan="5"><b>${an}</b> — ${valide.length} événement(s) validé(s)${attente.length ? `, ${attente.length} en attente` : ""}</td><td style="text-align:right"><b>${money(ca)}</b>${caBorne ? `<br><span class="muted" style="font-size:.78rem">dont bornes ${money(caBorne)}</span>` : ""}</td><td style="text-align:right">${money(encaisse)}</td><td></td><td style="text-align:right"><b>${money(valide.reduce((t, a) => t + Math.max(0, (+a.tarif || 0) - (+a.acompte || 0)), 0))}</b></td><td></td></tr>` : ""}
     </table></div>`;
   return layout("Chiffre d'affaires", `
 <div class="wrap" style="padding:1.6rem 1rem 3rem;max-width:1100px">
@@ -1438,7 +1408,7 @@ async function adminCA(msg) {
   </div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7rem">
     ${tile(money(ca + caBorne), `chiffre d'affaires ${an}`, "var(--acc2)")}
-    ${tile(String(valide.length), "mariage(s) validé(s)")}
+    ${tile(String(valide.length), "événement(s) validé(s)")}
     ${tile(valide.length ? money(Math.round((ca + caBorne) / valide.length)) : "—", "panier moyen")}
     ${tile(money(encaisse), "acomptes encaissés")}
     ${tile(money(Math.max(0, ca - encaisse)), "restant à encaisser", ca - encaisse > 0 ? "var(--acc2)" : undefined)}
@@ -1447,13 +1417,13 @@ async function adminCA(msg) {
   </div>
   ${chart}
   <div style="display:flex;gap:.8rem;flex-wrap:wrap;align-items:flex-end;margin:1.4rem 0 .6rem">
-    <b style="flex:1;min-width:180px">Ajouter un mariage à l'agenda ${an}</b>
+    <b style="flex:1;min-width:180px">Ajouter un événement à l'agenda ${an}</b>
   </div>
   <form method="post" action="/admin/agenda/new" class="card">
     <input type="hidden" name="an" value="${an}">
     <div class="row">
-      <div><label>Date du mariage</label><input name="adate" type="date"></div>
-      <div><label>Couple / client *</label><input name="client" required placeholder="Prénom & Prénom"></div>
+      <div><label>Date du événement</label><input name="adate" type="date"></div>
+      <div><label>Client *</label><input name="client" required placeholder="Prénom & Prénom"></div>
       <div><label>Lieu</label><input name="lieu"></div>
     </div>
     <div class="row">
@@ -1627,7 +1597,7 @@ async function adminReseauForm(q) {
     <label>Texte de la publication</label>
     <textarea name="caption" rows="6" style="width:100%" placeholder="Le texte que tu copieras dans Instagram...">${esc((p && p.caption) || "")}</textarea>
     <label>Hashtags (facultatif)</label>
-    <input name="hashtags" style="width:100%" value="${esc((p && p.hashtags) || "")}" placeholder="#photographemariage #pasdecalais">
+    <input name="hashtags" style="width:100%" value="${esc((p && p.hashtags) || "")}" placeholder="#laboxasouvenirs #bornephoto">
     <p style="margin:1rem 0 .3rem"><b>Photos (${photos.length})</b>
       <input id="filtrephoto" placeholder="filtrer par séance..." style="margin-left:.5rem">
       <span class="muted" id="comptph"></span></p>
@@ -1779,7 +1749,7 @@ async function adminLeads() {
   const table = rows.length ? rows.map(l => {
     const digits = String(l.phone || "").replace(/[^+\d]/g, "");
     const waN = digits.startsWith("0") ? "33" + digits.slice(1) : digits;
-    const waTxt = encodeURIComponent("Bonjour " + String(l.name || "").split(" ")[0] + ", c'est Paul de P.A. Création, suite à votre demande de devis !");
+    const waTxt = encodeURIComponent("Bonjour " + String(l.name || "").split(" ")[0] + ", c'est Paul de La Box à Souvenirs, suite à votre demande de devis !");
     return `<tr>
     <td class="doclink"><b>${esc((l.created || "").slice(0, 10))}</b>${l.devis_id ? `<br><a href="/doc/q/${l.devis_id}">devis #${l.devis_id}</a>` : ""}</td>
     <td><b>${esc(l.name || "—")}</b><br><span class="muted">${esc(l.email || "")}${l.phone ? " · " + esc(l.phone) : ""}</span></td>
@@ -1796,7 +1766,7 @@ async function adminLeads() {
   <h2>Demandes de devis reçues du site</h2>
   <div class="card"><table>
     <thead><tr><th>Reçue</th><th>Contact</th><th>Demande</th><th>Suivi</th><th></th></tr></thead><tbody>${table}</tbody></table>
-    <p class="muted" style="margin-bottom:0">« Créer le devis » ouvre un devis déjà rempli avec ses coordonnées et la date du mariage ; le devis une fois créé, la demande passe en « devis » automatiquement.</p>
+    <p class="muted" style="margin-bottom:0">« Créer le devis » ouvre un devis déjà rempli avec ses coordonnées et la date du événement ; le devis une fois créé, la demande passe en « devis » automatiquement.</p>
   </div>
 </div>`, { nav: ADMIN_NAV, logout: true });
 }
@@ -1878,7 +1848,7 @@ async function adminQuoteForm(q, src) {
         <div><label>Dossier galerie associé (facultatif)</label>${evSel}</div>
       </div>
       <div class="row">
-        <div><label>Date du mariage / prestation</label><input name="event_date" type="date" value="${esc(prefill.event_date)}"></div>
+        <div><label>Date du événement / prestation</label><input name="event_date" type="date" value="${esc(prefill.event_date)}"></div>
         <div><label>Lieu</label><input name="venue" value="${esc(prefill.venue)}" placeholder="Château de Tilques"></div>
         <div><label>Km au-delà de 50 km (facultatif)</label><input name="km" id="kmF" type="number" min="0" max="2000" step="1" value="${kmPre}" placeholder="0"></div>
         <div><label>Remise (%) (facultatif)</label><input name="remise" id="remF" type="number" min="0" max="90" step="1" value="${prefill.remise === "" ? "" : prefill.remise}" placeholder="0"></div>
@@ -1886,13 +1856,13 @@ async function adminQuoteForm(q, src) {
       <hr style="border:0;border-top:1px solid var(--line);margin:1.2rem 0">
       <label style="margin-top:0">Votre formule</label>
       <div class="row" style="margin-bottom:.6rem">
-        <div><label style="display:flex;gap:.5rem;align-items:center;font-weight:500"><input type="radio" name="express" value="classique" style="width:auto" ${expert ? "" : "checked"}> Classique <span class="muted">995 €</span></label></div>
-        <div><label style="display:flex;gap:.5rem;align-items:center;font-weight:500"><input type="radio" name="express" value="gold" style="width:auto"> GOLD <span class="muted">1 495 €</span></label></div>
+        <div><label style="display:flex;gap:.5rem;align-items:center;font-weight:500"><input type="radio" name="express" value="classique" style="width:auto" ${expert ? "" : "checked"}> Essentielle <span class="muted">250 €</span></label></div>
+        <div><label style="display:flex;gap:.5rem;align-items:center;font-weight:500"><input type="radio" name="express" value="gold" style="width:auto"> Premium <span class="muted">400 €</span></label></div>
         <div><label style="display:flex;gap:.5rem;align-items:center;font-weight:500"><input type="radio" name="express" value="" style="width:auto" ${expert ? "checked" : ""}> Je détaille moi-même (ci-dessous)</label></div>
       </div>
       <label>Options</label>
       <div class="row">
-        <div>${CK("opt_borne", "Borne photo — 400 tirages (avec La Box à Souvenirs)", O[0].p)}${CK("opt_bornes", "Borne photo seule", O[1].p)}${CK("opt_seance", "Séance photo de couple (1 h)", O[2].p)}</div>
+        <div>${CK("opt_borne", "Personnalisation du visuel (incluse)", O[0].p)}${CK("opt_bornes", "Livraison & installation (incluses)", O[1].p)}${CK("opt_seance", "Mini formation (incluse)", O[2].p)}</div>
         <div>${CK("opt_hd", "Toutes les photos en HD dans la galerie", O[3].p)}${CK("opt_hsup", "Heure supplémentaire le jour J", O[4].p)}</div>
       </div>
       <details ${expert ? "open" : ""} style="margin:1.1rem 0">
@@ -1967,7 +1937,7 @@ async function adminSite(msg) {
   <div class="card">
     <h3>Bandeau d'actualité du site</h3>
     ${msg ? `<p style="color:var(--acc2);font-weight:700;margin-top:0">${esc(msg)}</p>` : ""}
-    <p class="muted" style="margin-top:0">Ce texte s'affiche tout en haut du site pacreation.fr, en dessous du menu — français et anglais. Laisse vide pour ne rien afficher.</p>
+    <p class="muted" style="margin-top:0">Ce texte s'affiche tout en haut du site laboxasouvenirs.fr, en dessous du menu — français et anglais. Laisse vide pour ne rien afficher.</p>
     <form method="post" action="/admin/site/news">
       <label>Texte français</label><input name="fr" maxlength="140" value="${esc(news.fr)}" placeholder="Nouveau : dates 2027 ouvertes — réservez votre séance d'engagement offerte">
       <label>Texte anglais</label><input name="en" maxlength="140" value="${esc(news.en)}" placeholder="Now booking 2027 weddings">
@@ -2019,7 +1989,7 @@ async function adminContratForm(devisId) {
       </div>
       <label>Demeurants (adresse des clients)</label><input name="address" placeholder="12 rue des Lilas, 62500 Saint-Omer">
       <div class="row">
-        <div><label>Date du mariage</label><input name="event_date" type="date" value="${esc(x.event_date || "")}"></div>
+        <div><label>Date du événement</label><input name="event_date" type="date" value="${esc(x.event_date || "")}"></div>
         <div><label>Lieu / ville</label><input name="venue" value="${esc(x.venue || "")}"></div>
       </div>
       <div class="row">
@@ -2028,7 +1998,7 @@ async function adminContratForm(devisId) {
         <div><label>Heure de fin</label><input name="end_t" placeholder="23:30"></div>
       </div>
       <div class="row">
-        <div><label>Acompte (%)</label><input name="acompte_pct" type="number" min="0" max="100" value="20"></div>
+        <div><label>Acompte (%)</label><input name="acompte_pct" type="number" min="0" max="100" value="30"></div>
         <div><label>Solde à régler au plus tard le</label><input name="balance_due" type="date"></div>
       </div>
       <p style="margin-top:1rem"><button class="btn">Générer le contrat et son lien de signature</button></p>
@@ -2146,18 +2116,18 @@ async function adminEvent(id, q) {
     <h3>Réglages — ${esc(e.couple)}</h3>
     <form method="post" action="/admin/event/${id}/save">
       <div class="row">
-        <div><label>Noms du couple</label><input placeholder="Prénom & Prénom — les deux prénoms s'affichent chez les mariés" name="couple" value="${esc(e.couple)}" required></div>
+        <div><label>Nom du client</label><input placeholder="Prénom & Prénom (ou raison sociale)" name="couple" value="${esc(e.couple)}" required></div>
         <div><label>Date</label><input name="wedding_date" type="date" value="${esc(e.wedding_date || "")}"></div>
       </div>
       <div class="row">
         <div><label>Quota sélection « Album » (0 = désactivé)</label><input name="quota_album" type="number" min="0" value="${e.quota_album}"></div>
         <div><label>Quota sélection « Tirages » (0 = désactivé)</label><input name="quota_tirages" type="number" min="0" value="${e.quota_tirages}"></div>
-        <div><label>Acompte encaissé (€)</label><input name="acompte" type="number" min="0" step="0.01" value="${e.acompte || 0}"><span class="muted" style="font-size:.78rem">Devis accepté + acompte &gt; 0 = le mariage entre tout seul dans le chiffre d'affaires de son année</span></div>
+        <div><label>Acompte encaissé (€)</label><input name="acompte" type="number" min="0" step="0.01" value="${e.acompte || 0}"><span class="muted" style="font-size:.78rem">Devis accepté + acompte &gt; 0 = le événement entre tout seul dans le chiffre d'affaires de son année</span></div>
       </div>
       <div><label>Message de bienvenue (visible des clients et invités — vide = aucun)</label>
         <textarea name="welcome" rows="3" style="width:100%" placeholder="Ex : Merci pour votre confiance ! Prenez le temps de parcourir ces photos, cochez vos préférées pour l'album et les tirages…">${esc(e.welcome || "")}</textarea></div>
       <div class="row">
-        <div><label>Code invités (= accès rapide communiqué aux mariés)</label><input name="guest_code" value="${esc(code)}" style="text-transform:uppercase;letter-spacing:.2em;font-weight:700"></div>
+        <div><label>Code invités (= accès rapide communiqué aux clients)</label><input name="guest_code" value="${esc(code)}" style="text-transform:uppercase;letter-spacing:.2em;font-weight:700"></div>
         <div><label>Invités peuvent télécharger ?</label>
           <select name="guest_download"><option value="1" ${e.guest_download ? "selected" : ""}>Oui</option><option value="0" ${!e.guest_download ? "selected" : ""}>Non (consultation seule)</option></select></div>
         <div><label>Clients peuvent télécharger leur sélection ?</label>
@@ -2368,7 +2338,7 @@ async function adminEvent(id, q) {
 
   <div class="tabpanel" data-panel="prep" hidden>
   <div class="card">
-    <h3>Préparer le mariage</h3>
+    <h3>Préparer le événement</h3>
     <p class="muted" style="margin-top:0">Tes notes de préparation — visibles uniquement par toi, jamais par les clients. Les horaires à confirmer selon la prestation choisie, le nombre d'invités, qui contacter sur place.</p>
     <form method="post" action="/admin/event/${id}/prep">
       <label>Horaires de la journée (selon la prestation)</label>
@@ -2567,12 +2537,12 @@ export default {
           const EMAIL = ENV && ENV.EMAIL;
           if (EMAIL) {
             const lignes = [
-              "Nouvelle demande de devis recue sur pacreation.fr",
+              "Nouvelle demande de devis recue sur laboxasouvenirs.fr",
               "",
-              "Couple : " + nom,
+              "Client : " + nom,
               "Telephone : " + (tel || "—"),
               "E-mail : " + (mail || "—"),
-              "Date du mariage : " + (dDate || "—"),
+              "Date du événement : " + (dDate || "—"),
               "Lieu : " + (dLieu || "—"),
               "",
               "Message :",
@@ -2580,7 +2550,7 @@ export default {
               "",
               "A traiter ici : https://galerie." + "pa" + "creation" + ".fr/admin/demandes (demande #" + (ins.meta && ins.meta.last_row_id ? ins.meta.last_row_id : "?") + ")",
             ].join("\n");
-            await EMAIL.send({ to: "contact." + "pa" + "creation" + "@gmail.com", from: "contact@" + "pa" + "creation" + ".fr", subject: "Nouvelle demande de devis — " + nom, text: lignes });
+            await EMAIL.send({ to: "laboxasouvenirs@gmail.com", from: "contact@laboxasouvenirs.fr", subject: "Nouvelle demande de devis — " + nom, text: lignes });
           }
         } catch { /* l'email ne doit jamais faire echouer l'enregistrement */ }
         return new Response(JSON.stringify({ ok: true }), { headers: CORSH });
@@ -2613,7 +2583,7 @@ export default {
         const actPage = (msg) => layout("Activez votre accès", `
 <section class="hero-login"><div class="card" style="max-width:460px">
   <h1>Activez votre accès</h1>
-  <p class="muted">${msg || "Votre photographe a créé votre compte. Confirmez votre e-mail et choisissez vous-même votre mot de passe — rien n'est pré-rempli, seul vous le connaissez."}</p>
+  <p class="muted">${msg || "Vos loueurs ont créé votre compte. Confirmez votre e-mail et choisissez vous-même votre mot de passe — rien n'est pré-rempli, seul vous le connaissez."}</p>
   <form method="post">
     <label>Votre e-mail *</label><input name="email" type="email" required autocomplete="email">
     <label>Mot de passe (8 caractères minimum) *</label><input name="pass" type="password" minlength="8" required autocomplete="new-password">
@@ -2763,7 +2733,7 @@ export default {
         const key = await archiveSignedDoc("q", q2, docQuotePage(q2, false));
         if (key) await DB.prepare(`UPDATE quotes SET signed_key=? WHERE id=?`).bind(key, q.id).run();
         await ensureContractForQuote(q2);
-        return html(layout("Devis signé", `<div class="wrap" style="padding:3rem"><div class="card center" style="max-width:560px;margin:0 auto"><h2>Devis signé ✓</h2><p>Merci ! Votre photographe est prévenu instantanément et réservera la date. La copie signée est rangée dans votre dossier, dans votre espace client.</p><p class="muted">Votre <b>contrat</b> vient d'être créé automatiquement : retrouvez-le dans l'onglet « Vos documents » de votre espace pour le consulter et le signer à votre tour.</p><p><a class="btn" href="/espace">Voir mon espace</a> <a class="btn ghost" href="/">Retour au portail</a></p></div></div>`));
+        return html(layout("Devis signé", `<div class="wrap" style="padding:3rem"><div class="card center" style="max-width:560px;margin:0 auto"><h2>Devis signé ✓</h2><p>Merci ! Vos loueurs sont prévenus instantanément et réservent la date. La copie signée est rangée dans votre dossier, dans votre espace client.</p><p class="muted">Votre <b>contrat</b> vient d'être créé automatiquement : retrouvez-le dans l'onglet « Vos documents » de votre espace pour le consulter et le signer à votre tour.</p><p><a class="btn" href="/espace">Voir mon espace</a> <a class="btn ghost" href="/">Retour au portail</a></p></div></div>`));
       }
       m = path.match(/^\/archive\/(q|c)\/(\d+)$/);
       if (m) {
@@ -2920,7 +2890,7 @@ export default {
         return new Response(csv + "\n", { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="selections_${m[1]}.csv"` } });
       }
 
-      /* ---------- Contenu public lu par le site vitrine (pacreation.fr) ---------- */
+      /* ---------- Contenu public lu par le site vitrine (laboxasouvenirs.fr) ---------- */
       m = path.match(/^\/site\/photos\.json$/);
       if (m) {
         const rows = await DB.prepare(`SELECT id, caption, album FROM site_photos WHERE visible=1 ORDER BY RANDOM() LIMIT 18`).all().then(r => r.results);
@@ -2998,7 +2968,7 @@ export default {
           try {
             const E = ENV && ENV.EMAIL;
             if (!E) return new Response("binding EMAIL absent — renvoyer le deploiment", { status: 500 });
-            await E.send({ to: "contact." + "pa" + "creation" + "@gmail.com", from: "contact@" + "pa" + "creation" + ".fr", subject: "Test alerte P.A. Galerie", text: "Ceci est un mail de test de l'application galerie." });
+            await E.send({ to: "laboxasouvenirs@gmail.com", from: "contact@laboxasouvenirs.fr", subject: "Test alerte La Box à Souvenirs", text: "Ceci est un mail de test de l'application galerie." });
             return new Response("OK — mail envoye");
           } catch (e) {
             return new Response("ERREUR: " + (e && (e.message || String(e))), { status: 500 });
@@ -3036,7 +3006,7 @@ export default {
         if (m && !isPost) {
           const ag = await DB.prepare(`SELECT * FROM agenda WHERE id=?`).bind(+m[1]).first();
           if (!ag) return redirect("/admin/ca");
-          return html(layout("Modifier le mariage", `
+          return html(layout("Modifier le événement", `
 <div class="wrap" style="padding:1.6rem 1rem 3rem;max-width:760px">
   <p><a href="/admin/ca/${(ag.adate || "").slice(0, 4) || ""}">← Retour à l'agenda</a></p>
   <div class="card">
@@ -3044,7 +3014,7 @@ export default {
     <form method="post" action="/admin/agenda/${ag.id}">
       <div class="row">
         <div><label>Date</label><input name="adate" type="date" value="${esc(ag.adate || "")}"></div>
-        <div><label>Couple / client</label><input name="client" value="${esc(ag.client || "")}" required></div>
+        <div><label>Client</label><input name="client" value="${esc(ag.client || "")}" required></div>
         <div><label>Lieu</label><input name="lieu" value="${esc(ag.lieu || "")}"></div>
       </div>
       <div class="row">
@@ -3057,7 +3027,7 @@ export default {
         <div><label>Déclaré (€)</label><input name="declare" type="number" min="0" step="0.01" value="${ag.declare || 0}"></div>
       </div>
       <div><label>Notes</label><textarea name="notes" rows="3" style="width:100%">${esc(ag.notes || "")}</textarea></div>
-      <p class="muted" style="font-size:.8rem">Un mariage qui vient tout seul de la galerie (mention « auto ») garde son lien avec la galerie : le tarif suit le devis accepté, l'acompte suit la fiche du mariage. Tu peux quand même ajuster le statut, la borne et les notes ici.</p>
+      <p class="muted" style="font-size:.8rem">Un événement qui vient tout seul de la galerie (mention « auto ») garde son lien avec la galerie : le tarif suit le devis accepté, l'acompte suit la fiche du événement. Tu peux quand même ajuster le statut, la borne et les notes ici.</p>
       <p style="margin-top:.8rem"><button class="btn">Enregistrer</button></p>
     </form>
   </div>

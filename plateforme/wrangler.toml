@@ -5,16 +5,8 @@ name = "laboxa-galerie"
 main = "worker.js"
 compatibility_date = "2025-06-01"
 
-[[d1_databases]]
-binding = "DB"
-database_name = "laboxa-galerie-db"
-database_id = "a9bb5027-90bc-4d04-8fcf-9b32134252b5"
-
-[[r2_buckets]]
-binding = "BUCKET"
-bucket_name = "laboxa-galerie"
-
-# --- Domaine de la plateforme (DNS cree automatiquement par Cloudflare) ---
+# --- Domaine de la plateforme (DNS + TLS crees automatiquement par Cloudflare) ---
+# ATTENTION : doit rester AVANT les sections [[...]] sinon TOML le range dans r2_buckets
 routes = [
   { pattern = "galerie.laboxasouvenirs.fr", custom_domain = true }
 ]
@@ -25,6 +17,15 @@ ADMIN_EMAIL = "laboxasouvenirs@gmail.com"
 # --- Secrets (jamais dans ce fichier) ---
 #   wrangler secret put SESSION_SECRET
 #   wrangler secret put ADMIN_INIT_PASSWORD
+
+[[d1_databases]]
+binding = "DB"
+database_name = "laboxa-galerie-db"
+database_id = "a9bb5027-90bc-4d04-8fcf-9b32134252b5"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "laboxa-galerie"
 
 # --- Envoi d'e-mails (alertes demandes vers la boite du proprietaire) ---
 [[send_email]]
