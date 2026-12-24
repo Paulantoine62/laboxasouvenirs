@@ -627,3 +627,19 @@ h2 { font-size: clamp(1.7rem, 3.4vw, 2.5rem); line-height: 1.18; }
   border-radius:44% 48% 0 0/16% 16% 0 0}
 #pa-jar::after{content:"La Box à Souvenirs";font-family:Georgia,serif;font-size:1.05rem;letter-spacing:.04em;color:#6b5f52}
 @media (prefers-reduced-motion:reduce){.pa-jar__logo::after{clip-path:none;opacity:.9}}
+
+/* ---------- Identite: logo noir chic / blanc footer, header sans chevauchement ---------- */
+.brand { color: #14110d; }
+.brand img { filter: brightness(0); }                /* silhouette noire */
+.brand__name { color: #14110d; font-size: 1.15rem; }
+.footer-brand img { filter: brightness(0) invert(1); } /* silhouette blanche sur fond sombre */
+.footer-brand strong { color: #fff; }
+.site-header__inner { gap: 1.6rem; }
+.site-header__inner .brand { margin-right: .6rem; }
+.nav { gap: 1.1rem; }
+/* Pastilles initiales des avis */
+.avis__av { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  color: #fff; font-weight: 700; font-size: .85rem; margin-right: .55rem; vertical-align: middle; font-family: sans-serif; }
+.avis__meta { font-weight: 400; font-size: .78rem; color: var(--muted); margin-left: .3rem; }
+.avis .quote figcaption { display: flex; align-items: center; flex-wrap: wrap; }
+@media (max-width: 640px) { .brand__name { font-size: 1.02rem; } .nav { gap: .85rem; } }
