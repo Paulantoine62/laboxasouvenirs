@@ -2,3 +2,5 @@ User-agent: *
 Allow: /
 
 Sitemap: https://www.laboxasouvenirs.fr/sitemap.xml
+
+# maj 2026-12-24
