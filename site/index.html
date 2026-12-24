@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>La Boîte à Souvenirs — Site en construction</title>
+<meta name="description" content="La Boîte à Souvenirs — site en construction.">
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100svh;
+    display: grid;
+    place-items: center;
+    font-family: Georgia, "Times New Roman", serif;
+    background: #faf7f2;
+    color: #2a2620;
+    padding: 24px;
+    text-align: center;
+  }
+  main { max-width: 560px; }
+  h1 {
+    font-size: clamp(1.8rem, 6vw, 2.8rem);
+    font-weight: 400;
+    letter-spacing: 0.04em;
+    margin-bottom: 0.6em;
+  }
+  .filet {
+    width: 72px; height: 0;
+    margin: 0 auto 1.4em;
+    border-top: 2px solid #c9971c;
+    border-bottom: 1px solid #c9971c;
+    padding-top: 3px;
+  }
+  p { font-size: 1.05rem; line-height: 1.6; }
+  .en {
+    margin-top: 2em;
+    padding-top: 1.6em;
+    border-top: 1px solid rgba(42, 38, 32, 0.15);
+    font-style: italic;
+    color: #5c554a;
+  }
+  .domaine {
+    display: block;
+    margin-top: 2.4em;
+    font-size: 0.85rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #8a8171;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: #1c1a17; color: #ece7de; }
+    .en { color: #b3aa99; border-top-color: rgba(236, 231, 222, 0.15); }
+    .domaine { color: #8a8171; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>La Boîte à Souvenirs</h1>
+  <div class="filet" aria-hidden="true"></div>
+  <p>Le site est en cours de construction.<br>Merci de votre patience, à très bientôt.</p>
+  <p class="en">The website is under construction.<br>Thank you for your patience — see you soon.</p>
+  <span class="domaine">laboxasouvenirs.fr</span>
+</main>
+</body>
+</html>
