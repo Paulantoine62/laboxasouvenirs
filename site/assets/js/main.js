@@ -202,6 +202,7 @@
 
 /* ---------- Contenu piloté depuis la plateforme : fil de photos + bandeau d'actu ---------- */
 (function () {
+  var API = "https://galerie.laboxasouvenirs.fr";
   var mq = document.querySelector(".marquee__track");
   if (mq) {
     fetch(API + "/site/photos.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -250,6 +251,7 @@
 /* ---------- Compteur de fréquentation anonyme (pixel invisible vers la plateforme) ---------- */
 (function () {
   try {
+    var API = "https://galerie.laboxasouvenirs.fr";
     var px = document.createElement("img");
     px.src = API + "/visit.gif?p=" + encodeURIComponent(location.pathname);
     px.alt = ""; px.width = 1; px.height = 1; px.loading = "lazy"; px.style.cssText = "position:absolute;width:1px;height:1px;opacity:0;pointer-events:none";

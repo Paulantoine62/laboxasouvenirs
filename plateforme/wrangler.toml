@@ -1,0 +1,32 @@
+# La Box a Souvenirs — plateforme (galerie + espace client + console)
+# Clone de la plateforme P.A. Galerie, branche sur laboxasouvenirs.fr
+
+name = "laboxa-galerie"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "laboxa-galerie-db"
+database_id = "a9bb5027-90bc-4d04-8fcf-9b32134252b5"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "laboxa-galerie"
+
+# --- Domaine de la plateforme (DNS cree automatiquement par Cloudflare) ---
+routes = [
+  { pattern = "galerie.laboxasouvenirs.fr", custom_domain = true }
+]
+
+[vars]
+ADMIN_EMAIL = "laboxasouvenirs@gmail.com"
+
+# --- Secrets (jamais dans ce fichier) ---
+#   wrangler secret put SESSION_SECRET
+#   wrangler secret put ADMIN_INIT_PASSWORD
+
+# --- Envoi d'e-mails (alertes demandes vers la boite du proprietaire) ---
+[[send_email]]
+name = "EMAIL"
+remote = true
