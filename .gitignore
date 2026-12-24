@@ -1,3 +1,4 @@
 _ref_pa/
 plateforme/.wrangler/
 .secrets-local.txt
+plateforme/deploy.log
