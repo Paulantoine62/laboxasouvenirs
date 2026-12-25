@@ -215,7 +215,7 @@ async function ensureContractForQuote(q) {
   const ex = await DB.prepare(`SELECT id FROM contracts WHERE quote_id=? ORDER BY id DESC LIMIT 1`).bind(q.id).first();
   if (ex) return ex.id;
   const r = await DB.prepare(`INSERT INTO contracts (quote_id, event_id, client_name, client_email, phone, event_date, venue, acompte_pct, items, total, token) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
-    .bind(q.id, q.event_id, q.client_name, q.client_email, q.client_phone || null, q.event_date || null, q.venue || null, 30, q.items, q.total || itemsTotal(parseItems(q.items)), rnd(12)).run();
+    .bind(q.id, q.event_id, q.client_name, q.client_email, q.client_phone || null, q.event_date || null, q.venue || null, 20, q.items, q.total || itemsTotal(parseItems(q.items)), rnd(12)).run();
   return r.meta.last_row_id;
 }
 /* copie signée rangée dans le dossier R2 de l'événement */
@@ -237,7 +237,7 @@ async function ensureDb(env) {
   try { await env.DB.prepare(`ALTER TABLE events ADD COLUMN prep_json TEXT`).run(); } catch { }
   try { await env.DB.prepare(`ALTER TABLE events ADD COLUMN published INTEGER DEFAULT 0`).run(); } catch { }
   try { await env.DB.prepare(`ALTER TABLE photos ADD COLUMN categorie TEXT`).run(); } catch { }
-  for (const col of ["address TEXT", "phone TEXT", "duree TEXT", "start_t TEXT", "end_t TEXT", "acompte_pct INTEGER DEFAULT 30", "balance_due TEXT", "signed_key TEXT"]) {
+  for (const col of ["address TEXT", "phone TEXT", "duree TEXT", "start_t TEXT", "end_t TEXT", "acompte_pct INTEGER DEFAULT 20", "balance_due TEXT", "signed_key TEXT"]) {
     try { await env.DB.prepare(`ALTER TABLE contracts ADD COLUMN ${col}`).run(); } catch { }
   }
   for (const col of ["phone TEXT", "email2 TEXT", "phone2 TEXT", "invited INTEGER DEFAULT 0", "invite_token TEXT", "first_name TEXT", "last_name TEXT"]) {
@@ -825,7 +825,7 @@ function docInvoicePage(v, isAdmin) {
   ${docClientBlock(v.client_name, v.client_email, "", v.event_date, v.venue, null, null, v.address, v.siret)}
   ${docItemsTable(items)}
   <p class="tot">Total : ${money(itemsTotal(items))}</p>
-  <p class="muted">À régler à réception. Le dépôt de réservation (30 % de la location) est demandé à la signature du contrat, le solde avant la livraison du matériel.</p>
+  <p class="muted">À régler à réception. Le dépôt de réservation (20 % de la location) est demandé à la signature du contrat, le solde avant la livraison du matériel.</p>
   <p class="legal">${DOC_LEGAL}</p>
   ${isAdmin ? `<p class="no-print" style="margin-top:1.2rem"><form method="post" action="/admin/factures/${v.id}/status" style="display:inline"><input type="hidden" name="status" value="envoyée"><button class="btn small ghost">Marquer envoyée</button></form> <form method="post" action="/admin/factures/${v.id}/status" style="display:inline"><input type="hidden" name="status" value="acompte"><button class="btn small ghost">Acompte reçu</button></form> <form method="post" action="/admin/factures/${v.id}/status" style="display:inline"><input type="hidden" name="status" value="payée"><button class="btn small">Marquer payée</button></form></p>` : ""}
   <p style="margin-top:1rem"><button class="btn ghost small" onclick="window.print()">Imprimer / PDF</button> <a class="btn ghost small" href="${isAdmin ? "/admin/factures" : "/espace"}">← Retour</a></p></div>`);
@@ -836,7 +836,7 @@ function docContractPage(c, signedView, isAdmin) {
   const sub = itemsTotal(items);
   const total = +c.total || sub;
   const remNote = sub - total > 0.5 ? ` (${money(sub)} moins une remise accordée de ${money(sub - total)})` : "";
-  const pct = c.acompte_pct || 30;
+  const pct = c.acompte_pct || 20;
   const ac = Math.round(total * pct) / 100;
   const urlSign = ORIGIN + "/sign/" + c.token;
   return layout("Contrat " + c.id, `${docCss()}
@@ -2203,7 +2203,7 @@ async function adminContratForm(devisId) {
         <div><label>Heure de fin</label><input name="end_t" placeholder="23:30"></div>
       </div>
       <div class="row">
-        <div><label>Acompte (%)</label><input name="acompte_pct" type="number" min="0" max="100" value="30"></div>
+        <div><label>Acompte (%)</label><input name="acompte_pct" type="number" min="0" max="100" value="20"></div>
         <div><label>Solde à régler au plus tard le</label><input name="balance_due" type="date"></div>
       </div>
       <p style="margin-top:1rem"><button class="btn">Générer le contrat et son lien de signature</button></p>
@@ -3571,7 +3571,7 @@ m = path.match(/^\/admin\/mailing\/(\d+)$/);
           if (em1) await inviteClient(em1, f.client_name, evId, em2);
           if (f.make_contrat) {
             const c = await DB.prepare(`INSERT INTO contracts (quote_id, event_id, client_name, client_email, phone, address, event_date, venue, acompte_pct, items, total, token) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
-              .bind(qid, evId, String(f.client_name).trim().slice(0, 120), em1, String(f.client_phone || "").slice(0, 30) || null, String(f.address || "").slice(0, 200) || null, f.event_date || null, String(f.venue || "").slice(0, 120) || null, 30, JSON.stringify(items), total, rnd(12)).run();
+              .bind(qid, evId, String(f.client_name).trim().slice(0, 120), em1, String(f.client_phone || "").slice(0, 30) || null, String(f.address || "").slice(0, 200) || null, f.event_date || null, String(f.venue || "").slice(0, 120) || null, 20, JSON.stringify(items), total, rnd(12)).run();
             await DB.prepare(`UPDATE quotes SET status='contrat' WHERE id=?`).bind(qid).run();
             return redirect(`/doc/c/${c.meta.last_row_id}`);
           }
@@ -3622,7 +3622,7 @@ m = path.match(/^\/admin\/mailing\/(\d+)$/);
             if (!x) return redirect("/admin/devis");
             const tok = rnd(12);
             const r = await DB.prepare(`INSERT INTO contracts (quote_id, event_id, client_name, client_email, phone, address, event_date, venue, duree, start_t, end_t, acompte_pct, balance_due, items, total, token) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-              .bind(x.id, x.event_id, String(f.client_name).trim().slice(0, 120), x.client_email, String(f.phone || "").slice(0, 30) || null, String(f.address || "").slice(0, 200) || null, f.event_date || null, String(f.venue || "").slice(0, 120) || null, String(f.duree || "").slice(0, 20) || null, String(f.start_t || "").slice(0, 10) || null, String(f.end_t || "").slice(0, 10) || null, Math.min(100, Math.max(0, +f.acompte_pct || 30)), f.balance_due || null, x.items, x.total, tok).run();
+              .bind(x.id, x.event_id, String(f.client_name).trim().slice(0, 120), x.client_email, String(f.phone || "").slice(0, 30) || null, String(f.address || "").slice(0, 200) || null, f.event_date || null, String(f.venue || "").slice(0, 120) || null, String(f.duree || "").slice(0, 20) || null, String(f.start_t || "").slice(0, 10) || null, String(f.end_t || "").slice(0, 10) || null, Math.min(100, Math.max(0, +f.acompte_pct || 20)), f.balance_due || null, x.items, x.total, tok).run();
             await DB.prepare(`UPDATE quotes SET status='contrat' WHERE id=?`).bind(x.id).run();
             return redirect(`/doc/c/${r.meta.last_row_id}`);
           }
