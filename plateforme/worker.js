@@ -374,6 +374,11 @@ header.top .headright .btn.small{padding:.4rem .62rem;font-size:.76rem;white-spa
   .mnav-drop .btn{display:block;text-align:center;width:100%}
   .mnav-drop form{margin:0}
 }
+.mn{display:flex;align-items:center;gap:.45rem;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:min(74vw,calc(100vw - 360px))}
+.mn::-webkit-scrollbar{display:none}
+.mn .btn.small{white-space:nowrap;padding:.42rem .74rem}
+.mn a.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.mn a.on:hover{background:var(--acc2);border-color:var(--acc2)}
 .mn .subcat{display:none}
 .mnav-drop a.subcat{display:block;padding:.32rem 0 .32rem 1.1rem;margin-left:.35rem;border-left:2px solid var(--line);color:var(--acc2);text-decoration:none;font-weight:600;font-size:.88rem}
 .cover-hero .cd{display:inline-block;background:var(--acc);color:#1d1a17;border-radius:999px;padding:.18rem .8rem;font-weight:800;font-size:1rem;vertical-align:middle;box-shadow:0 2px 8px rgba(0,0,0,.25)}
@@ -531,6 +536,14 @@ ${body}
 <script>
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(()=>t.classList.remove('show'),2600)}
 async function post(url,data){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify(data)});const j=await r.json().catch(()=>({ok:r.ok}));if(!r.ok)throw new Error(j.error||'Erreur');return j}
+(function(){var p=location.pathname,best=null,bl=0;
+document.querySelectorAll('.mn a[href]').forEach(function(a){
+  var h=(a.getAttribute('href')||'').split('#')[0].split('?')[0];
+  if(!h||h.indexOf('/')!==0)return;
+  var hit=h==='/admin'?p==='/admin':(p===h||p.indexOf(h+'/')===0);
+  if(hit&&h.length>bl){bl=h.length;best=a;}
+});
+if(best)best.classList.add('on');})();
 </script>
 </body></html>`;
 }
@@ -1452,7 +1465,7 @@ async function adminCA(msg) {
   </div>
   <div class="card" style="margin-top:1.6rem">
     <b>Toutes les années</b>
-    <table style="margin-top:.5rem"><tr><th>Année</th><th style="text-align:right">Mariages validés</th><th style="text-align:right">Chiffre d'affaires</th><th style="text-align:right">En attente</th><th></th></tr>
+    <table style="margin-top:.5rem"><tr><th>Année</th><th style="text-align:right">Événements validés</th><th style="text-align:right">Chiffre d'affaires</th><th style="text-align:right">En attente</th><th></th></tr>
     ${parAnnee.map(p => `<tr${p.yy === an ? ' style="background:rgba(201,151,28,.07)"' : ""}><td><a href="/admin/ca/${p.yy}"><b>${p.yy}</b></a></td><td style="text-align:right">${p.n}</td><td style="text-align:right"><b>${money(p.ca)}</b></td><td style="text-align:right">${p.att}</td><td></td></tr>`).join("")}</table>
   </div>
 </div>`, { nav: ADMIN_NAV, logout: true });
@@ -1929,7 +1942,7 @@ async function adminLeads() {
     return `<tr>
     <td class="doclink"><b>${esc((l.created || "").slice(0, 10))}</b>${l.devis_id ? `<br><a href="/doc/q/${l.devis_id}">devis #${l.devis_id}</a>` : ""}</td>
     <td><b>${esc(l.name || "—")}</b><br><span class="muted">${esc(l.email || "")}${l.phone ? " · " + esc(l.phone) : ""}</span></td>
-    <td style="max-width:340px"><span class="muted">${l.ev_date ? "Mariage le <b>" + esc(l.ev_date) + "</b> · " : ""}${esc(l.place || "")}</span><br>${esc((l.msg || "").slice(0, 220))}${(l.msg || "").length > 220 ? "…" : ""}</td>
+    <td style="max-width:340px"><span class="muted">${l.ev_date ? "Événement le <b>" + esc(l.ev_date) + "</b> · " : ""}${esc(l.place || "")}</span><br>${esc((l.msg || "").slice(0, 220))}${(l.msg || "").length > 220 ? "…" : ""}</td>
     <td style="white-space:nowrap">
       ${digits ? `<a class="btn small ghost" href="tel:${esc(digits)}">Appeler</a> ` : ""}
       ${waN ? `<a class="btn small ghost" target="_blank" rel="noopener" href="https://wa.me/${esc(waN)}?text=${waTxt}">WhatsApp</a> ` : ""}
@@ -2151,10 +2164,10 @@ async function adminSite(msg) {
   </div>
   <div class="card">
     <h3>Portfolio — tes séances et prestations sur le site</h3>
-    <p class="muted" style="margin-top:0">Donne un nom (ex : « Mariage au château de Tilques »), ajoute la photo : elle part aussitôt dans le fil défilant de l'accueil et sur toutes les pages du site qui affichent des photos. Ajoute tes photos une par une ou d'un coup — les plus récentes en premier.</p>
+    <p class="muted" style="margin-top:0">Donne un nom (ex : « Anniversaire au moulin »), ajoute la photo : elle part aussitôt dans le fil défilant de l'accueil et sur toutes les pages du site qui affichent des photos. Ajoute tes photos une par une ou d'un coup — les plus récentes en premier.</p>
     <form id="spform" enctype="multipart/form-data" style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:flex-end">
       <div style="flex:1;min-width:200px"><label>Photo (JPEG/WebP, 4 Mo max)</label><input id="spfile" type="file" accept="image/*" multiple></div>
-      <div style="flex:1;min-width:200px"><label>Nom de la séance / prestation</label><input id="spalb" maxlength="80" list="alblist" placeholder="Mariage au château de Tilques"><datalist id="alblist">${albums.map(a => `<option value="${esc(a)}"></option>`).join("")}</datalist></div>
+      <div style="flex:1;min-width:200px"><label>Nom de la séance / prestation</label><input id="spalb" maxlength="80" list="alblist" placeholder="Anniversaire au moulin, séminaire…"><datalist id="alblist">${albums.map(a => `<option value="${esc(a)}"></option>`).join("")}</datalist></div>
       <div style="flex:1;min-width:150px"><label>Légende (facultative)</label><input id="spcap" maxlength="80" placeholder="ex : sortie de mairie"></div>
       <div><button type="button" class="btn" id="spbtn">Publier sur le site</button></div>
     </form>
@@ -3331,7 +3344,7 @@ m = path.match(/^\/admin\/mailing\/(\d+)$/);
 <div class="wrap" style="padding:1.6rem 1rem 3rem;max-width:760px">
   <p><a href="/admin/ca/${(ag.adate || "").slice(0, 4) || ""}">← Retour à l'agenda</a></p>
   <div class="card">
-    <h3>${esc(ag.client || "Mariage")} — ${esc(ag.adate || "")}</h3>
+    <h3>${esc(ag.client || "Événement")} — ${esc(ag.adate || "")}</h3>
     <form method="post" action="/admin/agenda/${ag.id}">
       <div class="row">
         <div><label>Date</label><input name="adate" type="date" value="${esc(ag.adate || "")}"></div>
