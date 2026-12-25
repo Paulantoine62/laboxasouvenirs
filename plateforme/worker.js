@@ -262,6 +262,10 @@ async function ensureDb(env) {
       statut TEXT DEFAULT '', declare REAL DEFAULT 0,
       event_id INTEGER, source TEXT DEFAULT 'manuel',
       created TEXT DEFAULT (datetime('now')))`).run();
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS rouleaux (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      adate TEXT, fournisseur TEXT DEFAULT '', nb INTEGER DEFAULT 0, prix REAL DEFAULT 0,
+      notes TEXT DEFAULT '', created TEXT DEFAULT (datetime('now')))`).run();
   } catch { }
   try {
     await env.DB.prepare(`CREATE TABLE IF NOT EXISTS social_posts (
@@ -1447,6 +1451,59 @@ async function adminCA(msg) {
 </div>`, { nav: ADMIN_NAV, logout: true });
 }
 
+async function adminRouleaux() {
+  const rows = (await DB.prepare(`SELECT * FROM rouleaux ORDER BY adate DESC, id DESC`).all()).results;
+  const totNb = rows.reduce((t, r) => t + (+r.nb || 0), 0);
+  const totPrix = rows.reduce((t, r) => t + (+r.prix || 0), 0);
+  const parAn = new Map();
+  for (const r of rows) { const y = (r.adate || "").slice(0, 4); if (y) parAn.set(y, (parAn.get(y) || 0) + (+r.prix || 0)); }
+  const ans = [...parAn.keys()].sort();
+  const maxAn = Math.max(1, ...[...parAn.values()]);
+  const tile = (big, lab, col) => `<div class="card center" style="margin:0;padding:.9rem"><div style="font-size:1.6rem;font-weight:800;color:${col || "var(--ink)"}">${big}</div><span class="muted">${lab}</span></div>`;
+  const chart = ans.length ? `<div class="muted" style="font-size:.8rem;margin-top:1.2rem"><b style="color:var(--ink)">Dépenses rouleaux par année</b></div>
+    <div style="display:flex;align-items:flex-end;gap:10px;height:150px;margin-top:.5rem">${ans.map(y => `
+      <div style="flex:1;text-align:center" title="${y} : ${money(parAn.get(y))}"><div style="font-size:.7rem;font-weight:700;color:var(--muted);height:1.2rem">${Math.round(parAn.get(y)).toLocaleString("fr-FR")}</div>
+      <div style="background:linear-gradient(180deg,#7fb0d0,#3d6a8f);border-radius:6px 6px 0 0;min-height:3px;height:${Math.round(parAn.get(y) / maxAn * 100)}px"></div>
+      <div class="muted" style="font-size:.72rem;margin-top:3px">${y}</div></div>`).join("")}</div>` : "";
+  const table = `<div class="card" style="overflow-x:auto;margin-top:1.2rem"><table style="width:100%">
+    <tr><th>Date</th><th>Fournisseur</th><th style="text-align:right">Rouleaux</th><th style="text-align:right">Dépense</th><th style="text-align:right">€/rouleau</th><th>Notes</th><th></th></tr>
+    ${rows.length ? rows.map(r => `<tr>
+      <td style="white-space:nowrap">${r.adate ? new Date(r.adate + "T12:00:00").toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" }) : "—"}</td>
+      <td>${esc(r.fournisseur || "—")}</td>
+      <td style="text-align:right">${r.nb || "—"}</td>
+      <td style="text-align:right"><b>${money(+r.prix || 0)}</b></td>
+      <td style="text-align:right">${r.nb ? (r.prix / r.nb).toFixed(2).replace(".", ",") + " €" : "—"}</td>
+      <td class="muted" style="font-size:.82rem">${esc((r.notes || "").slice(0, 60))}</td>
+      <td style="text-align:right"><form method="post" action="/admin/rouleaux/${r.id}/delete" onsubmit="return confirm('Supprimer cet achat ?')"><button class="btn ghost small">✕</button></form></td>
+    </tr>`).join("") : `<tr><td colspan="7" class="muted center">Aucun achat enregistré — ajoute ton premier ci-dessous.</td></tr>`}
+    ${rows.length ? `<tr style="border-top:2px solid var(--acc2)"><td colspan="2"><b>Total</b></td><td style="text-align:right"><b>${totNb}</b></td><td style="text-align:right"><b>${money(totPrix)}</b></td><td style="text-align:right">${totNb ? (totPrix / totNb).toFixed(2).replace(".", ",") + " €" : "—"}</td><td colspan="2"></td></tr>` : ""}
+  </table></div>`;
+  return layout("Rouleaux", `
+<div class="wrap" style="padding:1.6rem 1rem 3rem;max-width:1100px">
+  <p><a href="/admin">← Tableau de bord</a></p>
+  <h3>Rouleaux photo — stock et dépenses</h3>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7rem">
+    ${tile(String(totNb), "rouleaux achetés")}
+    ${tile(money(totPrix), "dépensé au total", "var(--blue)")}
+    ${tile(totNb ? money(Math.round(totPrix / totNb)) : "—", "prix moyen au rouleau")}
+  </div>
+  ${chart}${table}
+  <div style="display:flex;gap:.8rem;flex-wrap:wrap;align-items:flex-end;margin:1.4rem 0 .6rem">
+    <b style="flex:1;min-width:180px">Ajouter un achat de rouleaux</b>
+  </div>
+  <form method="post" action="/admin/rouleaux/new" class="card">
+    <div class="row">
+      <div><label>Date d&#8217;achat</label><input name="adate" type="date" required></div>
+      <div><label>Fournisseur</label><input name="fournisseur" placeholder="Ex. : HP, bureau de valeur…"></div>
+      <div><label>Nombre de rouleaux</label><input name="nb" type="number" min="0" step="1" value="0"></div>
+      <div><label>Dépense (€)</label><input name="prix" type="number" min="0" step="0.01" value="0"></div>
+    </div>
+    <label>Notes</label><input name="notes" placeholder="Références, lot, remarques…">
+    <p style="margin-top:.8rem"><button class="btn">Ajouter</button></p>
+  </form>
+</div>`, { nav: ADMIN_NAV, logout: true });
+}
+
 async function adminContacts(msg) {
   const leads = (await DB.prepare(`SELECT * FROM leads ORDER BY id DESC`).all()).results;
   const quotes = (await DB.prepare(`SELECT id, client_name, client_email, client_phone, event_date, venue, status, created FROM quotes ORDER BY id DESC`).all()).results;
@@ -1465,7 +1522,7 @@ async function adminContacts(msg) {
   <p><a href="/admin">← Tableau de bord</a></p>
   <div class="card" style="border-left:4px solid var(--acc2)">
     <b>Le carnet d'adresses se remplit tout seul</b>
-    <div class="muted">Chaque demande du site, chaque devis et chaque client creates automatically a card here. You can relance, devis, retrouver les coordonnees — rien a saisir deux fois.</div>
+    <div class="muted">Chaque demande du site, chaque devis et chaque client crée automatiquement sa fiche ici. Relances, devis, coordonnées retrouvées — rien à saisir deux fois.</div>
   </div>
   <div class="row" style="margin-top:1rem"><input id="q" placeholder="Filtrer — un nom, un mail, une ville…" style="width:100%"></div>
   <div class="card" style="overflow-x:auto;margin-top:1rem">
@@ -1681,7 +1738,7 @@ document.getElementById('copier').addEventListener('click', function(){
 }
 
 /* ================= Devis & Factures (admin) ================= */
-const ADMIN_NAV = `<a class="btn ghost small" href="/admin">Événements</a> <a class="btn ghost small" href="/admin/ca">Chiffre d'affaires</a> <a class="btn ghost small" href="/admin/contacts">Contacts</a> <a class="btn ghost small" href="/admin/demandes">Demandes</a> <a class="btn ghost small" href="/admin/devis">Devis</a> <a class="btn ghost small" href="/admin/factures">Factures</a> <a class="btn ghost small" href="/admin/users">Utilisateurs</a> <a class="btn ghost small" href="/admin/reseaux">Réseaux</a> <a class="btn ghost small" href="/admin/site">Site</a> <a class="btn ghost small" href="/admin/account">Mon compte</a>`;
+const ADMIN_NAV = `<a class="btn ghost small" href="/admin">Événements</a> <a class="btn ghost small" href="/admin/ca">Chiffre d'affaires</a> <a class="btn ghost small" href="/admin/contacts">Contacts</a> <a class="btn ghost small" href="/admin/demandes">Demandes</a> <a class="btn ghost small" href="/admin/devis">Devis</a> <a class="btn ghost small" href="/admin/factures">Factures</a> <a class="btn ghost small" href="/admin/users">Utilisateurs</a> <a class="btn ghost small" href="/admin/reseaux">Réseaux</a> <a class="btn ghost small" href="/admin/rouleaux">Rouleaux</a> <a class="btn ghost small" href="/admin/site">Site</a> <a class="btn ghost small" href="/admin/account">Mon compte</a>`;
 
 function quoteRef(x) { return `DEV-${(x.created || "").slice(0, 4)}-${String(x.id).padStart(3, "0")}`; }
 function conRow(x) {
@@ -2958,6 +3015,19 @@ export default {
         if (m && isPost) { await DB.prepare(`DELETE FROM social_posts WHERE id=?`).bind(+m[1]).run(); return redirect("/admin/reseaux"); }
         m = path.match(/^\/admin\/reseaux\/(\d+)$/);
         if (m && !isPost) return html(await adminReseauDetail(+m[1]));
+        if (path === "/admin/rouleaux") return html(await adminRouleaux());
+        if (path === "/admin/rouleaux/new" && isPost) {
+          const f = await formFields();
+          const nb = Math.max(0, parseInt(f.nb || "0", 10) || 0);
+          const prix = Math.max(0, parseFloat(f.prix || "0") || 0);
+          if (f.adate && (nb || prix)) {
+            await DB.prepare(`INSERT INTO rouleaux (adate, fournisseur, nb, prix, notes) VALUES (?,?,?,?,?)`)
+              .bind(String(f.adate).slice(0, 10), String(f.fournisseur || "").slice(0, 120), nb, prix, String(f.notes || "").slice(0, 300)).run();
+          }
+          return redirect("/admin/rouleaux");
+        }
+        m = path.match(/^\/admin\/rouleaux\/(\d+)\/delete$/);
+        if (m && isPost) { await DB.prepare(`DELETE FROM rouleaux WHERE id=?`).bind(+m[1]).run(); return redirect("/admin/rouleaux"); }
         if (path === "/admin/site/selection") return html(await adminSelection(new URL(req.url).searchParams));
         m = path.match(/^\/admin\/site\/photos\/(\d+)\/visible$/);
         if (m && isPost) {
