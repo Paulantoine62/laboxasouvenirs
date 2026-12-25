@@ -243,7 +243,7 @@ async function ensureDb(env) {
   for (const col of ["phone TEXT", "email2 TEXT", "phone2 TEXT", "invited INTEGER DEFAULT 0", "invite_token TEXT", "first_name TEXT", "last_name TEXT"]) {
     try { await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${col}`).run(); } catch { }
   }
-  for (const col of ["client_email2 TEXT", "client_phone2 TEXT", "token TEXT", "signed_name TEXT", "signed_at TEXT", "signed_key TEXT", "remise REAL DEFAULT 0"]) {
+  for (const col of ["client_email2 TEXT", "client_phone2 TEXT", "token TEXT", "signed_name TEXT", "signed_at TEXT", "signed_key TEXT", "remise REAL DEFAULT 0", "siret TEXT", "address TEXT"]) {
     try { await env.DB.prepare(`ALTER TABLE quotes ADD COLUMN ${col}`).run(); } catch { }
   }
   try { await env.DB.prepare(`ALTER TABLE events ADD COLUMN facture_demandee TEXT`).run(); } catch { }
@@ -262,6 +262,13 @@ async function ensureDb(env) {
       statut TEXT DEFAULT '', declare REAL DEFAULT 0,
       event_id INTEGER, source TEXT DEFAULT 'manuel',
       created TEXT DEFAULT (datetime('now')))`).run();
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS crm (
+      key TEXT PRIMARY KEY, pro INTEGER DEFAULT 0, notes TEXT DEFAULT '',
+      created TEXT DEFAULT (datetime('now')))`).run();
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS campaigns (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, subject TEXT, body TEXT,
+      emails TEXT DEFAULT '[]', phones TEXT DEFAULT '[]', nb INTEGER DEFAULT 0,
+      statut TEXT DEFAULT 'brouillon', created TEXT DEFAULT (datetime('now')), sent_at TEXT)`).run();
     await env.DB.prepare(`CREATE TABLE IF NOT EXISTS rouleaux (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       adate TEXT, fournisseur TEXT DEFAULT '', nb INTEGER DEFAULT 0, prix REAL DEFAULT 0,
@@ -772,9 +779,9 @@ function docHead(titre, ref, dateTxt) {
   return `${docCss()}<div class="doc"><div class="dochead"><img src="https://www.laboxasouvenirs.fr/assets/img/logo-box.png" alt=""><div><b>La Box à Souvenirs</b><br><span class="muted" style="font-size:.8rem">Location de borne photo · Saint-Omer (62)<br>SIRET 949 787 618 00014 · contact@${d}.fr · 06 72 51 52 68</span></div></div>
 <h1>${titre} ${esc(ref)}</h1><p class="muted" style="margin-top:0">Émis le ${esc(dateTxt || "")}</p>`;
 }
-function docClientBlock(name, email, phone, evDate, venue, email2, phone2) {
+function docClientBlock(name, email, phone, evDate, venue, email2, phone2, address, siret) {
   return `<div style="display:flex;gap:2rem;flex-wrap:wrap;margin:1.2rem 0">
-  <div><label style="margin-top:0">Clients</label><b>${esc(name || "—")}</b><br><span class="muted">${[email, email2].filter(Boolean).map(esc).join(" · ")}${phone ? " · " + esc(phone) : ""}${phone2 ? " / " + esc(phone2) : ""}</span></div>
+  <div><label style="margin-top:0">Clients</label><b>${esc(name || "—")}</b><br><span class="muted">${[email, email2].filter(Boolean).map(esc).join(" · ")}${phone ? " · " + esc(phone) : ""}${phone2 ? " / " + esc(phone2) : ""}</span>${address ? `<br><span class="muted">${esc(address)}</span>` : ""}${siret ? `<br><span class="muted">SIRET ${esc(siret)}</span>` : ""}</div>
   ${evDate ? `<div><label style="margin-top:0">Date de la prestation</label><b>${esc(evDate)}</b></div>` : ""}
   ${venue ? `<div><label style="margin-top:0">Lieu</label><b>${esc(venue)}</b></div>` : ""}</div>`;
 }
@@ -799,7 +806,7 @@ function docQuotePage(q, isAdmin, conId, accLink) {
     <p style="margin:.5rem 0;word-break:break-all"><code>${esc(urlSign)}</code> <button class="btn ghost small" onclick="navigator.clipboard.writeText('${esc(urlSign)}');toast('Lien copié')">Copier</button></p>
     <a class="btn small" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("Bonjour ! Voici votre devis à signer en ligne (il suffit de taper votre nom en bas de page) : " + urlSign)}">Envoyer par WhatsApp</a> <a class="btn small ghost" href="/signq/${esc(q.token)}">Voir la page de signature</a></div>` : "";
   return layout("Devis " + q.id, `${docHead("Devis", ref, (q.created || "").slice(0, 10))}
-  ${docClientBlock(q.client_name, q.client_email, q.client_phone, q.event_date, q.venue, q.client_email2, q.client_phone2)}
+  ${docClientBlock(q.client_name, q.client_email, q.client_phone, q.event_date, q.venue, q.client_email2, q.client_phone2, q.address, q.siret)}
   ${docItemsTable(items)}
   ${remiseLine}
   <p class="tot">Total : ${money(fin)}</p>
@@ -815,7 +822,7 @@ function docQuotePage(q, isAdmin, conId, accLink) {
 function docInvoicePage(v, isAdmin) {
   const items = parseItems(v.items);
   return layout("Facture " + v.id, `${docHead("Facture", `FAC-${(v.created || "").slice(0, 4)}-${String(v.id).padStart(3, "0")}`, (v.created || "").slice(0, 10))}
-  ${docClientBlock(v.client_name, v.client_email, "", v.event_date, v.venue)}
+  ${docClientBlock(v.client_name, v.client_email, "", v.event_date, v.venue, null, null, v.address, v.siret)}
   ${docItemsTable(items)}
   <p class="tot">Total : ${money(itemsTotal(items))}</p>
   <p class="muted">À régler à réception. L'acompte (20 % de la prestation) est demandé à la signature du contrat, le solde avant la remise des photos.</p>
@@ -1451,6 +1458,118 @@ async function adminCA(msg) {
 </div>`, { nav: ADMIN_NAV, logout: true });
 }
 
+async function crmContacts() {
+  const leads = (await DB.prepare(`SELECT * FROM leads`).all()).results;
+  const quotes = (await DB.prepare(`SELECT * FROM quotes`).all()).results;
+  const crm = (await DB.prepare(`SELECT * FROM crm`).all()).results;
+  const flags = new Map(crm.map(c => [c.key, c.pro]));
+  const byKey = new Map();
+  const norm = (p) => { p = String(p || "").replace(/[^\d+]/g, ""); if (p.startsWith("33") && p.length === 11) p = "0" + p.slice(2); if (p.startsWith("+33")) p = "0" + p.slice(3); return p; };
+  const add = (c) => {
+    const k = (c.email || c.phone || c.name || "").toLowerCase().trim();
+    if (!k) return;
+    const old = byKey.get(k);
+    if (old) {
+      old.email = old.email || c.email; old.phone = old.phone || c.phone;
+      old.name = old.name || c.name; if ((c.created || "") > (old.created || "")) { old.created = c.created; old.src = c.src; }
+    } else byKey.set(k, Object.assign({ key: k }, c, { phone: norm(c.phone) }));
+  };
+  for (const q of quotes) add({ name: q.client_name, email: q.client_email, phone: q.client_phone, created: q.created, src: `Devis #${q.id}` });
+  for (const l of leads) add({ name: l.name, email: l.email, phone: l.phone, created: l.created, src: "Fiche client" });
+  const list = [...byKey.values()].map(c => Object.assign(c, { pro: flags.get(c.key) ? 1 : 0 }));
+  list.sort((a, b) => (b.created || "").localeCompare(a.created || ""));
+  return list;
+}
+
+async function adminMailing(msg) {
+  const list = await crmContacts();
+  const camps = (await DB.prepare(`SELECT * FROM campaigns ORDER BY id DESC`).all()).results;
+  const nPro = list.filter(c => c.pro).length;
+  const nMail = list.filter(c => c.email).length;
+  const nTel = list.filter(c => c.phone).length;
+  const tile = (big, lab, col) => `<div class="card center" style="margin:0;padding:.9rem"><div style="font-size:1.6rem;font-weight:800;color:${col || "var(--ink)"}">${big}</div><span class="muted">${lab}</span></div>`;
+  const rows = list.map((c, i) => `<tr data-pro="${c.pro}" data-mail="${c.email ? 1 : 0}">
+    <td><input type="checkbox" class="sel" name="sel" value="${esc(c.key)}"></td>
+    <td><input type="checkbox" name="pro" value="${esc(c.key)}" ${c.pro ? "checked" : ""} title="Cocher si c&#8217;est un professionnel"></td>
+    <td><b>${esc(c.name || c.key)}</b>${c.pro ? ' <span class="pill ok">PRO</span>' : ""}</td>
+    <td class="muted" style="font-size:.85rem">${esc(c.email || "—")}</td>
+    <td class="muted" style="font-size:.85rem">${esc(c.phone || "—")}</td>
+    <td class="muted" style="font-size:.78rem">${esc(c.src || "")}</td></tr>`).join("");
+  const campsHtml = camps.length ? `<table style="width:100%">
+    <tr><th>Campagne</th><th>Objet</th><th style="text-align:right">Contacts</th><th>Statut</th><th>Créée</th><th></th></tr>
+    ${camps.map(p => `<tr>
+      <td><b>${esc(p.name)}</b></td><td class="muted" style="font-size:.85rem">${esc((p.subject || "").slice(0, 50))}</td>
+      <td style="text-align:right">${p.nb}</td>
+      <td>${p.statut === "envoyé" ? `<span class="pill ok">envoyé le ${esc((p.sent_at || "").slice(0, 16))}</span>` : `<span class="pill">brouillon</span>`}</td>
+      <td class="muted" style="font-size:.8rem">${esc((p.created || "").slice(0, 10))}</td>
+      <td style="text-align:right;white-space:nowrap">${p.statut !== "envoyé" ? `<form method="post" action="/admin/mailing/${p.id}/send" style="display:inline" onsubmit="return confirm('Envoyer cette campagne par e-mail a ${p.nb} contact(s) ?')"><button class="btn small">Envoyer</button></form> ` : ""}<a class="btn ghost small" href="/admin/mailing/${p.id}">SMS</a> <form method="post" action="/admin/mailing/${p.id}/delete" style="display:inline" onsubmit="return confirm('Supprimer la campagne ?')"><button class="btn ghost small">✕</button></form></td>
+    </tr>`).join("")}</table>` : `<p class="muted">Aucune campagne pour l&#8217;instant — coche des contacts ci-dessous et crée la première.</p>`;
+  return layout("Mailing", `
+<div class="wrap" style="padding:1.6rem 1rem 3rem;max-width:1100px">
+  <p><a href="/admin">← Tableau de bord</a></p>
+  ${msg ? `<p class="card" style="border-left:4px solid var(--acc2)">${esc(msg)}</p>` : ""}
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7rem">
+    ${tile(String(list.length), "contacts au total")}
+    ${tile(String(nMail), "avec e-mail")}
+    ${tile(String(nTel), "avec téléphone")}
+    ${tile(String(nPro), "cochés PRO", nPro ? "var(--blue)" : undefined)}
+  </div>
+
+  <h3 style="margin-top:1.6rem">Carnet de contacts — coche pour cibler, case PRO pour marquer les pros</h3>
+  <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.7rem">
+    <button class="btn ghost small" onclick="selF('all')">Tout cocher</button>
+    <button class="btn ghost small" onclick="selF('part')">Particuliers</button>
+    <button class="btn ghost small" onclick="selF('pro')">Pros</button>
+    <button class="btn ghost small" onclick="selF('none')">Rien</button>
+    <button class="btn small" style="margin-left:auto" onclick="document.getElementById('flagsForm').submit()">Enregistrer les cases PRO</button>
+  </div>
+  <form id="flagsForm" method="post" action="/admin/mailing/flags" style="margin:0">
+  <div class="card" style="overflow-x:auto">
+    <table style="width:100%" id="crmTable">
+      <tr><th></th><th>PRO</th><th>Nom</th><th>E-mail</th><th>Téléphone</th><th>Origine</th></tr>
+      ${rows}
+    </table>
+  </div>
+
+  <div style="display:flex;gap:.8rem;flex-wrap:wrap;align-items:flex-end;margin:1.4rem 0 .6rem">
+    <b style="flex:1;min-width:180px">Nouvelle campagne — reçoit les contacts cochés ci-dessus</b>
+  </div>
+  </form>
+  <form method="post" action="/admin/mailing/nouveau" class="card">
+    <div id="carry" style="display:none"></div>
+    <div class="row">
+      <div><label>Nom de la campagne *</label><input name="name" required placeholder="Vœux 2027, ouverture saison…"></div>
+      <div><label>Objet de l&#8217;e-mail *</label><input name="subject" required placeholder="La Box à Souvenirs — …"></div>
+    </div>
+    <label>Message</label>
+    <textarea name="body" rows="6" placeholder="Bonjour, …&#10;&#10;Paul & Etienne — La Box à Souvenirs"></textarea>
+    <p class="muted" style="font-size:.8rem">Envoi depuis contact@laboxasouvenirs.fr (Reply-To : ${esc(ENV.ADMIN_EMAIL)}). L&#8217;envoi e-mail demande l&#8217;adresse contact@ active dans Email Routing (Cloudflare). Pour les SMS : bouton « SMS » de la campagne.</p>
+    <p><button class="btn" onclick="carry(event)">Créer la campagne avec les contacts cochés</button></p>
+  </form>
+
+  <h3 style="margin-top:1.6rem">Campagnes</h3>
+  ${campsHtml}
+</div>
+<script>
+function selF(mode){
+  document.querySelectorAll("#crmTable .sel").forEach(function(b){
+    var tr = b.closest("tr");
+    if (mode === "all") b.checked = true;
+    else if (mode === "pro") b.checked = tr.dataset.pro === "1";
+    else if (mode === "part") b.checked = tr.dataset.pro !== "1";
+    else b.checked = false;
+  });
+}
+function carry(ev){
+  var box = document.getElementById("carry"); box.innerHTML = "";
+  document.querySelectorAll("#crmTable .sel:checked").forEach(function(b){
+    var i = document.createElement("input"); i.type = "hidden"; i.name = "sel"; i.value = b.value; box.appendChild(i);
+  });
+  if (!box.children.length) { ev.preventDefault(); alert("Coche d'abord des contacts dans le tableau (boutons Tout / Particuliers / Pros)."); }
+}
+</script>`, { nav: ADMIN_NAV, logout: true });
+}
+
 async function adminRouleaux() {
   const rows = (await DB.prepare(`SELECT * FROM rouleaux ORDER BY adate DESC, id DESC`).all()).results;
   const totNb = rows.reduce((t, r) => t + (+r.nb || 0), 0);
@@ -1738,7 +1857,7 @@ document.getElementById('copier').addEventListener('click', function(){
 }
 
 /* ================= Devis & Factures (admin) ================= */
-const ADMIN_NAV = `<a class="btn ghost small" href="/admin">Événements</a> <a class="btn ghost small" href="/admin/ca">Chiffre d'affaires</a> <a class="btn ghost small" href="/admin/contacts">Contacts</a> <a class="btn ghost small" href="/admin/demandes">Demandes</a> <a class="btn ghost small" href="/admin/devis">Devis</a> <a class="btn ghost small" href="/admin/factures">Factures</a> <a class="btn ghost small" href="/admin/users">Utilisateurs</a> <a class="btn ghost small" href="/admin/reseaux">Réseaux</a> <a class="btn ghost small" href="/admin/rouleaux">Rouleaux</a> <a class="btn ghost small" href="/admin/site">Site</a> <a class="btn ghost small" href="/admin/account">Mon compte</a>`;
+const ADMIN_NAV = `<a class="btn ghost small" href="/admin">Événements</a> <a class="btn ghost small" href="/admin/ca">Chiffre d'affaires</a> <a class="btn ghost small" href="/admin/contacts">Contacts</a> <a class="btn ghost small" href="/admin/demandes">Demandes</a> <a class="btn ghost small" href="/admin/devis">Devis</a> <a class="btn ghost small" href="/admin/factures">Factures</a> <a class="btn ghost small" href="/admin/users">Utilisateurs</a> <a class="btn ghost small" href="/admin/reseaux">Réseaux</a> <a class="btn ghost small" href="/admin/rouleaux">Rouleaux</a> <a class="btn ghost small" href="/admin/mailing">Mailing</a> <a class="btn ghost small" href="/admin/site">Site</a> <a class="btn ghost small" href="/admin/account">Mon compte</a>`;
 
 function quoteRef(x) { return `DEV-${(x.created || "").slice(0, 4)}-${String(x.id).padStart(3, "0")}`; }
 function conRow(x) {
@@ -1896,6 +2015,35 @@ async function adminQuoteForm(q, src) {
     <form method="post" action="${editId ? `/admin/devis/${editId}/edit` : "/admin/devis/new"}">
       <div class="row">
         <div><label>Nom des clients *</label><input name="client_name" required value="${esc(prefill.client_name)}" placeholder="Jeanne Dupont & Rémi Martin"></div>
+      </div>
+      <div class="row">
+        <div><label>SIRET (société — remplit le nom et l&#8217;adresse tout seul)</label><input name="siret" id="siret" inputmode="numeric" maxlength="14" value="${esc(src && src.siret || "")}" placeholder="14 chiffres"></div>
+        <div><label>Adresse de facturation</label><input name="address" id="qaddr" value="${esc(src && src.address || "")}" placeholder="N°, rue, code postal, ville — ou lieu de l&#8217;événement"></div>
+      </div>
+      <script>
+      (function(){
+        var siret = document.getElementById("siret");
+        if (!siret) return;
+        siret.addEventListener("blur", function(){
+          var v = siret.value.replace(/\D/g, "");
+          if (v.length !== 14) return;
+          fetch("https://recherche-entreprises.api.gouv.fr/search?q=" + v)
+            .then(function(r){ return r.json(); })
+            .then(function(d){
+              var r0 = d && d.results && d.results[0];
+              if (!r0) { alert("SIRET introuvable sur registre officiel."); return; }
+              var nom = (r0.nom_complet || "").toLowerCase();
+              var champ = document.querySelector("input[name=\"client_name\"]");
+              if (champ && (!champ.value.trim() || !champ.dataset.manual)) champ.value = r0.nom_complet;
+              var ad = document.getElementById("qaddr");
+              if (ad && r0.siege && r0.siege.adresse) ad.value = r0.siege.adresse;
+              siret.value = v;
+            })
+            .catch(function(){ alert("Registre indisponible — verific manually."); });
+        });
+        document.querySelector("input[name=\"client_name\"]").addEventListener("input", function(e){ e.target.dataset.manual = "1"; });
+      })();
+      </script>
         <div><label>1ᵉʳ e-mail</label><input name="client_email" type="email" value="${esc(prefill.client_email)}"></div>
         <div><label>2ᵉ e-mail</label><input name="client_email2" type="email" value="${esc(prefill.client_email2 || "")}"></div>
       </div>
@@ -2774,7 +2922,7 @@ export default {
         const items = parseItems(q.items);
         if (!isPost) {
           return html(layout("Devis à signer", `${docHead("Devis à signer", `DEV-${(q.created || "").slice(0, 4)}-${String(q.id).padStart(3, "0")}`, (q.created || "").slice(0, 10))}
-          ${docClientBlock(q.client_name, q.client_email, q.client_phone, q.event_date, q.venue, q.client_email2, q.client_phone2)}
+          ${docClientBlock(q.client_name, q.client_email, q.client_phone, q.event_date, q.venue, q.client_email2, q.client_phone2, q.address, q.siret)}
           ${docItemsTable(items)}
           ${(+q.remise || 0) > 0 ? `<p style="text-align:right;margin:.3rem 0;color:#7a5a1e">Remise accordée : <b>${String(+q.remise).replace(".", ",")} %</b></p>` : ""}
           <p class="tot">Total : ${money(q.total || itemsTotal(items))}</p>
@@ -3015,6 +3163,71 @@ export default {
         if (m && isPost) { await DB.prepare(`DELETE FROM social_posts WHERE id=?`).bind(+m[1]).run(); return redirect("/admin/reseaux"); }
         m = path.match(/^\/admin\/reseaux\/(\d+)$/);
         if (m && !isPost) return html(await adminReseauDetail(+m[1]));
+        if (path === "/admin/mailing") return html(await adminMailing(url.searchParams.get("m")));
+        if (path === "/admin/mailing/flags" && isPost) {
+          const fd2 = await req.formData();
+          const pros = new Set(fd2.getAll("pro").map(String));
+          const all = await crmContacts();
+          for (const c of all) {
+            await DB.prepare(`INSERT INTO crm (key, pro) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET pro=excluded.pro`)
+              .bind(c.key, pros.has(c.key) ? 1 : 0).run();
+          }
+          return redirect("/admin/mailing?m=Cases+PRO+enregistrees");
+        }
+        if (path === "/admin/mailing/nouveau" && isPost) {
+          const fd2 = await req.formData();
+          const keys = [...new Set(fd2.getAll("sel").map(String))];
+          const f2 = Object.fromEntries(fd2.entries());
+          const all = await crmContacts();
+          const byK = new Map(all.map(c => [c.key, c]));
+          const emails = keys.map(k => (byK.get(k) || {}).email).filter(Boolean);
+          const phones = keys.map(k => (byK.get(k) || {}).phone).filter(Boolean);
+          const nb = keys.length;
+          if (!f2.name || !keys.length) return redirect("/admin/mailing");
+          await DB.prepare(`INSERT INTO campaigns (name, subject, body, emails, phones, nb) VALUES (?,?,?,?,?,?)`)
+            .bind(String(f2.name).slice(0, 120), String(f2.subject).slice(0, 200), String(f2.body || "").slice(0, 6000),
+              JSON.stringify(emails), JSON.stringify(phones), keys.length).run();
+          return redirect("/admin/mailing?m=Campagne+ creee");
+        }
+        m = path.match(/^\/admin\/mailing\/(\d+)\/send$/);
+        if (m && isPost) {
+          const p = await DB.prepare(`SELECT * FROM campaigns WHERE id=?`).bind(+m[1]).first();
+          if (p) {
+            const emails = JSON.parse(p.emails || "[]");
+            const MAIL = ENV && ENV.EMAIL;
+            let ok = 0, ko = 0;
+            for (const to of emails) {
+              try {
+                if (!MAIL) throw new Error("send_email indisponible");
+                await MAIL.send(new Message({ from: "contact@laboxasouvenirs.fr", to, subject: p.subject, body: p.body, headers: { "Reply-To": ENV.ADMIN_EMAIL } }));
+                ok++;
+              } catch (e) { ko++; }
+            }
+            await DB.prepare(`UPDATE campaigns SET statut=?, sent_at=datetime('now') WHERE id=?`).bind(ko && !ok ? "erreur" : "envoyé", p.id).run();
+            return redirect(`/admin/mailing?m=E-mails : ${ok} envoyes, ${ko} en echec (verifie Email Routing contact@ le cas echeant)`);
+          }
+          return redirect("/admin/mailing");
+        }
+        m = path.match(/^\/admin\/mailing\/(\d+)\/delete$/);
+        if (m && isPost) { await DB.prepare(`DELETE FROM campaigns WHERE id=?`).bind(+m[1]).run(); return redirect("/admin/mailing"); }
+        m = path.match(/^\/admin\/mailing\/(\d+)$/);
+        if (m && !isPost) {
+          const p = await DB.prepare(`SELECT * FROM campaigns WHERE id=?`).bind(+m[1]).first();
+          if (!p) return redirect("/admin/mailing");
+          const phones = JSON.parse(p.phones || "[]");
+          const links = phones.map(ph => {
+            const intl = "33" + String(ph).replace(/^0/, "");
+            return `<li style="margin:.35rem 0"><a class="btn small ghost" href="sms:+${intl}?&body=${encodeURIComponent(p.body || p.subject)}">SMS au ${esc(ph)}</a> <a class="btn small" target="_blank" rel="noopener" href="https://wa.me/${intl}?text=${encodeURIComponent(p.body || p.subject)}">WhatsApp ${esc(ph)}</a></li>`;
+          }).join("");
+          return html(layout("Campagne SMS", `
+<div class="wrap" style="padding:1.6rem 1rem 3rem;max-width:800px">
+  <p><a href="/admin/mailing">← Mailing</a></p>
+  <h3>${esc(p.name)} — préparateurs SMS</h3>
+  <div class="card"><b>Message :</b><p style="white-space:pre-wrap">${esc(p.body || p.subject)}</p></div>
+  <p class="muted" style="font-size:.85rem">Sur téléphone, chaque bouton ouvre ton application SMS (ou WhatsApp) pré-remplie — un clic par destinataire. Depuis un ordinateur, utilise WhatsApp Web.</p>
+  ${phones.length ? `<ul style="list-style:none;padding:0">${links}</ul>` : `<p class="muted">Aucun numéro de téléphone dans cette campagne (contacts sans téléphone).</p>`}
+</div>`, { nav: ADMIN_NAV, logout: true }));
+        }
         if (path === "/admin/rouleaux") return html(await adminRouleaux());
         if (path === "/admin/rouleaux/new" && isPost) {
           const f = await formFields();
@@ -3313,15 +3526,15 @@ export default {
               .bind(em1 || "§", em1 || "§", em2 || "§", em2 || "§").first();
             if (owner) evId = owner.event_id;
           }
-          const r = await DB.prepare(`INSERT INTO quotes (event_id, client_name, client_email, client_phone, client_email2, client_phone2, event_date, venue, items, total, status, notes, token, remise) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-            .bind(evId, String(f.client_name).trim().slice(0, 120), em1, String(f.client_phone || "").slice(0, 30) || null, em2, String(f.client_phone2 || "").slice(0, 30) || null, f.event_date || null, String(f.venue || "").slice(0, 120) || null, JSON.stringify(items), total, f.save === "envoyé" ? "envoyé" : "brouillon", String(f.notes || "").slice(0, 1200) || null, rnd(12), remise).run();
+          const r = await DB.prepare(`INSERT INTO quotes (event_id, client_name, client_email, client_phone, client_email2, client_phone2, event_date, venue, items, total, status, notes, token, remise, siret, address) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+            .bind(evId, String(f.client_name).trim().slice(0, 120), em1, String(f.client_phone || "").slice(0, 30) || null, em2, String(f.client_phone2 || "").slice(0, 30) || null, f.event_date || null, String(f.venue || "").slice(0, 120) || null, JSON.stringify(items), total, f.save === "envoyé" ? "envoyé" : "brouillon", String(f.notes || "").slice(0, 1200) || null, rnd(12), remise, String(f.siret || "").replace(/\D/g, "").slice(0, 14) || null, String(f.address || "").slice(0, 200) || null).run();
           const qid = r.meta.last_row_id;
           if (evId && f.save === "envoyé") await setStep(DB, evId, "devis", 1);
           if (f.lead) await DB.prepare(`UPDATE leads SET devis_id=?, status='devis' WHERE id=?`).bind(qid, +f.lead).run();
           if (em1) await inviteClient(em1, f.client_name, evId, em2);
           if (f.make_contrat) {
             const c = await DB.prepare(`INSERT INTO contracts (quote_id, event_id, client_name, client_email, phone, address, event_date, venue, acompte_pct, items, total, token) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
-              .bind(qid, evId, String(f.client_name).trim().slice(0, 120), em1, String(f.client_phone || "").slice(0, 30) || null, null, f.event_date || null, String(f.venue || "").slice(0, 120) || null, 20, JSON.stringify(items), total, rnd(12)).run();
+              .bind(qid, evId, String(f.client_name).trim().slice(0, 120), em1, String(f.client_phone || "").slice(0, 30) || null, String(f.address || "").slice(0, 200) || null, f.event_date || null, String(f.venue || "").slice(0, 120) || null, 30, JSON.stringify(items), total, rnd(12)).run();
             await DB.prepare(`UPDATE quotes SET status='contrat' WHERE id=?`).bind(qid).run();
             return redirect(`/doc/c/${c.meta.last_row_id}`);
           }
@@ -3345,11 +3558,11 @@ export default {
               if (owner) evId = owner.event_id;
             }
             const wasSigned = !!x.signed_at;
-            await DB.prepare(`UPDATE quotes SET client_name=?, client_email=?, client_phone=?, client_email2=?, client_phone2=?, event_date=?, venue=?, items=?, total=?, remise=?, notes=?, event_id=?${wasSigned ? `, status='envoyé', signed_name=NULL, signed_at=NULL` : ""} WHERE id=?`)
-              .bind(String(f.client_name).trim().slice(0, 120), em1, String(f.client_phone || "").slice(0, 30) || null, em2, String(f.client_phone2 || "").slice(0, 30) || null, f.event_date || null, String(f.venue || "").slice(0, 120) || null, JSON.stringify(items), total, remise, String(f.notes || "").slice(0, 1200) || null, evId, x.id).run();
+            await DB.prepare(`UPDATE quotes SET client_name=?, client_email=?, client_phone=?, client_email2=?, client_phone2=?, event_date=?, venue=?, items=?, total=?, remise=?, notes=?, event_id=?, siret=?, address=?${wasSigned ? `, status='envoyé', signed_name=NULL, signed_at=NULL` : ""} WHERE id=?`)
+              .bind(String(f.client_name).trim().slice(0, 120), em1, String(f.client_phone || "").slice(0, 30) || null, em2, String(f.client_phone2 || "").slice(0, 30) || null, f.event_date || null, String(f.venue || "").slice(0, 120) || null, JSON.stringify(items), total, remise, String(f.notes || "").slice(0, 1200) || null, evId, String(f.siret || "").replace(/\D/g, "").slice(0, 14) || null, String(f.address || "").slice(0, 200) || null, x.id).run();
             // le contrat lié (non signé) suit le devis en direct
-            await DB.prepare(`UPDATE contracts SET items=?, total=?, client_name=?, event_date=?, venue=? WHERE quote_id=? AND signed_at IS NULL`)
-              .bind(JSON.stringify(items), total, String(f.client_name).trim().slice(0, 120), f.event_date || null, String(f.venue || "").slice(0, 120) || null, x.id).run();
+            await DB.prepare(`UPDATE contracts SET items=?, total=?, client_name=?, event_date=?, venue=?, address=COALESCE(?, address), phone=COALESCE(?, phone) WHERE quote_id=? AND signed_at IS NULL`)
+              .bind(JSON.stringify(items), total, String(f.client_name).trim().slice(0, 120), f.event_date || null, String(f.venue || "").slice(0, 120) || null, String(f.address || "").slice(0, 200) || null, String(f.client_phone || "").slice(0, 30) || null, x.id).run();
             if (em1) await inviteClient(em1, f.client_name, evId, em2);
             return redirect(`/doc/q/${x.id}`);
           }
