@@ -92,7 +92,7 @@ const INIT_SQL = [
 /* Catalogue maison (aligné sur la page tarifs du site) — sert aux devis & factures */
 const CATALOG = [
   { g: "Formules", items: [
-    { l: "Formule Essentielle — 200 impressions instantanées, personnalisation du visuel, livraison, installation & retrait, galerie en ligne sécurisée", p: 250 },
+    { l: "Formule Essentielle — 200 impressions instantanées, personnalisation du visuel, livraison, installation & retrait, galerie en ligne sécurisée (déplacement facturé au forfait kilométrique)", p: 250 },
     { l: "Formule Premium — 400 impressions instantanées, personnalisation du visuel, livraison, installation & retrait, galerie en ligne sécurisée, déplacement offert (60 km autour de Saint-Omer)", p: 400 },
   ] },
   { g: "Inclus & options", items: [
@@ -100,8 +100,7 @@ const CATALOG = [
     { l: "Livraison, installation & retrait (inclus)", p: 0 },
     { l: "Mini formation au fonctionnement (incluse)", p: 0 },
     { l: "Galerie en ligne sécurisée (incluse)", p: 0 },
-    { l: "Assistance pendant l'événement (incluse)", p: 0 },
-    { l: "Déplacement au-delà de 60 km autour de Saint-Omer (par km, aller-retour)", p: 0.5 },
+    { l: "Forfait déplacement — aller-retour depuis Saint-Omer (0,50 €/km)", p: 0.5 },
   ] },
 ];
 const STEP_DEFS = [["devis", "Devis & réservations"], ["contrat", "Contrat signé"], ["acompte", "Acompte reçu"], ["jourj", "Votre événement"], ["galerie", "Galerie livrée"], ["avis", "Votre avis"]];
@@ -161,7 +160,7 @@ function parseItems(j) { try { const a = JSON.parse(j || "[]"); return Array.isA
 function itemsTotal(items) { return items.reduce((s, x) => s + x.q * x.p, 0); }
 /* lignes calculées depuis le formulaire express (formules, options, km) — identique à la création et à la modification */
 function expressItems(f) {
-  const kmLine = CATALOG[1].items[5].l;
+  const kmLine = CATALOG[1].items[4].l;
   // regle d'or : des que Paul a des lignes sous les yeux (createur), CE SONT SES PRIX QUI COMPTENT,
   // meme s'il a coche une formule — la formule n'est qu'un point de depart (geste commercial possible).
   const manual = parseItems(f.items).filter(x => x.l !== kmLine);
@@ -173,12 +172,13 @@ function expressItems(f) {
     const fo = CATALOG[0].items[f.express === "gold" ? 1 : 0];
     items.push({ l: fo.l, q: 1, p: fo.p });
     const addOpt = (key, idx) => { if (f[key]) { const it = CATALOG[1].items[idx]; items.push({ l: it.l, q: 1, p: it.p }); } };
-    addOpt("opt_borne", 0); addOpt("opt_bornes", 1); addOpt("opt_seance", 2); addOpt("opt_hd", 3); addOpt("opt_hsup", 4);
+    addOpt("opt_borne", 0); addOpt("opt_bornes", 1); addOpt("opt_seance", 2); addOpt("opt_hd", 3);
   } else {
     items = [];
   }
   const km = Math.max(0, Math.min(2000, +f.km || 0));
-  if (km > 0) { const it = CATALOG[1].items[5]; items.push({ l: it.l, q: km, p: it.p }); }
+  const oneway = +f.km_oneway || Math.round(km / 2);
+  if (km > 0 && !(f.express === "gold" && oneway <= 60)) { const it = CATALOG[1].items[4]; items.push({ l: it.l, q: km, p: it.p }); }
   return items;
 }
 function remiseFrom(f) { return Math.min(90, Math.max(0, +f.remise || 0)); }
@@ -2012,9 +2012,10 @@ async function adminQuoteForm(q, src) {
       if (!prefill.notes && ld.msg) prefill.notes = "Demande du site : " + ld.msg;
     }
   }
-  const kmLine = CATALOG[1].items[5].l;
+  const kmLine = CATALOG[1].items[4].l;
   const kmPre = (prefill.items.find(x => x.l === kmLine) || {}).q || "";
   prefill.items = prefill.items.filter(x => x.l !== kmLine);
+  const kmOwPre = kmPre ? String(Math.round((+kmPre) / 2)) : "";
   const evSel = `<select name="event_id"><option value="">— pas encore de dossier galerie —</option>${events.map(e => `<option value="${e.id}" ${String(prefill.event_id) === String(e.id) ? "selected" : ""}>${esc(e.couple)}</option>`).join("")}</select>`;
   const expert = (prefill.items || []).length > 0;
   const CK = (n, t, p) => `<label style="display:flex;gap:.5rem;align-items:center;font-weight:500;margin:.35rem 0"><input type="checkbox" name="${n}" value="1" style="width:auto">${t} <span class="muted">+ ${money(p)}</span></label>`;
@@ -2066,11 +2067,16 @@ async function adminQuoteForm(q, src) {
         <div><label>Dossier galerie associé (facultatif)</label>${evSel}</div>
       </div>
       <div class="row">
-        <div><label>Date du événement / prestation</label><input name="event_date" type="date" value="${esc(prefill.event_date)}"></div>
+        <div><label>Date de l'événement / prestation</label><input name="event_date" type="date" value="${esc(prefill.event_date)}"></div>
         <div><label>Lieu</label><input name="venue" value="${esc(prefill.venue)}" placeholder="Château de Tilques"></div>
-        <div><label>Km au-delà de 50 km (facultatif)</label><input name="km" id="kmF" type="number" min="0" max="2000" step="1" value="${kmPre}" placeholder="0"></div>
+        <div><label>Km aller-retour depuis Saint-Omer</label><input name="km" id="kmF" type="number" min="0" max="2000" step="1" value="${kmPre}" placeholder="0"><input type="hidden" name="km_oneway" id="kmOW" value="${kmOwPre}"></div>
         <div><label>Remise (%) (facultatif)</label><input name="remise" id="remF" type="number" min="0" max="90" step="1" value="${prefill.remise === "" ? "" : prefill.remise}" placeholder="0"></div>
       </div>
+      <div style="display:flex;gap:.6rem;align-items:center;margin-top:.5rem">
+        <button type="button" class="btn ghost small" id="btnRoute">Voir le trajet sur le plan</button>
+        <span class="muted" id="routeInfo">Indiquez le lieu puis cliquez : distance aller-retour, temps de route et frais calculés automatiquement.</span>
+      </div>
+      <div id="mapRoute" style="height:250px;border-radius:10px;margin-top:.6rem;display:none;border:1px solid var(--line)"></div>
       <hr style="border:0;border-top:1px solid var(--line);margin:1.2rem 0">
       <label style="margin-top:0">Votre formule</label>
       <div class="row" style="margin-bottom:.6rem">
@@ -2080,8 +2086,8 @@ async function adminQuoteForm(q, src) {
       </div>
       <label>Options</label>
       <div class="row">
-        <div>${CK("opt_borne", "Personnalisation du visuel (incluse)", O[0].p)}${CK("opt_bornes", "Livraison & installation (incluses)", O[1].p)}${CK("opt_seance", "Mini formation (incluse)", O[2].p)}</div>
-        <div>${CK("opt_hd", "Toutes les photos en HD dans la galerie", O[3].p)}${CK("opt_hsup", "Heure supplémentaire le jour J", O[4].p)}</div>
+        <div>${CK("opt_borne", "Personnalisation du visuel (incluse)", O[0].p)}${CK("opt_bornes", "Livraison & installation (incluse)", O[1].p)}${CK("opt_seance", "Mini formation (incluse)", O[2].p)}</div>
+        <div>${CK("opt_hd", "Galerie en ligne sécurisée (incluse)", O[3].p)}</div>
       </div>
       <details ${expert ? "open" : ""} style="margin:1.1rem 0">
         <summary style="cursor:pointer;font-weight:600">Ajuster les lignes manuellement</summary>
@@ -2101,8 +2107,8 @@ async function adminQuoteForm(q, src) {
   var F = document.querySelector('form');
   var FORMS = ${JSON.stringify({ classique: CATALOG[0].items[0], gold: CATALOG[0].items[1] })};
   var OP = ${JSON.stringify(CATALOG[1].items.map(x => x.p))};
-  var OPTS = ${JSON.stringify(CATALOG[1].items.slice(0, 5))};
-  var OPT = ["opt_borne", "opt_bornes", "opt_seance", "opt_hd", "opt_hsup"];
+  var OPTS = ${JSON.stringify(CATALOG[1].items.slice(0, 4))};
+  var OPT = ["opt_borne", "opt_bornes", "opt_seance", "opt_hd"];
   function mny(n) { return (Math.round(n * 100) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' €'; }
   function tbEl() { return F.querySelector('#itab'); }
   function manualRows() { var tb = tbEl(); return tb && +tb.dataset.rows > 0; }
@@ -2113,7 +2119,7 @@ async function adminQuoteForm(q, src) {
     var tb = tbEl();
     if (manualRows()) { sub += +(tb.dataset.sum || 0); }
     else if (ex) { sub += FORMS[ex].p || 0; OPT.forEach(function (n, i) { if (F[n] && F[n].checked) sub += OP[i]; }); }
-    var km = Math.max(0, Math.min(2000, +F.km.value || 0)); if (km) sub += km * OP[5];
+    var km = Math.max(0, Math.min(2000, +F.km.value || 0)); var owK = (+((F.km_oneway || {}).value) || Math.round(km / 2)); if (km && !(ex === 'gold' && owK <= 60)) sub += km * OP[4];
     var fin = Math.round(sub * (1 - rem / 100) * 100) / 100;
     document.getElementById('liveTot').textContent = mny(fin);
     document.getElementById('liveRem').textContent = rem > 0 ? ("remise " + rem + " % — soit −" + mny(Math.round((sub - fin) * 100) / 100)) : "";
@@ -2137,6 +2143,60 @@ async function adminQuoteForm(q, src) {
   F.addEventListener('input', upd); F.addEventListener('change', upd);
   document.addEventListener('pabuilder', upd);
   upd();
+})();
+(function () {
+  var btn = document.getElementById('btnRoute'); if (!btn) return;
+  var SO_LON = 2.2535, SO_LAT = 50.7470, map = null, layer = null, last = null;
+  function reset() { btn.disabled = false; btn.textContent = 'Voir le trajet sur le plan'; }
+  function info() {
+    if (!last) return;
+    var pre = (document.querySelector('input[name="express"]:checked') || {}).value || '';
+    var incl = pre === 'gold' && last.ow <= 60;
+    var prix = (last.rt * 0.5).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' €';
+    document.getElementById('routeInfo').innerHTML = '<b>' + last.rt + ' km aller-retour</b> · ≈ ' + last.min + ' min de route depuis Saint-Omer · ' +
+      (incl ? '<b style="color:#1e7d43">déplacement inclus (≤ 60 km) — formule Premium</b>'
+            : (pre === 'gold' ? '<b style="color:#b3402e">au-delà de 60 km : ' + prix + '</b>' : '<b>forfait déplacement : ' + prix + '</b>'));
+  }
+  function loadL(cb) {
+    if (window.L) return cb();
+    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(l);
+    var sc = document.createElement('script'); sc.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; sc.onload = cb; sc.onerror = function () { alert('Carte indisponible (réseau).'); reset(); }; document.head.appendChild(sc);
+  }
+  btn.addEventListener('click', function () {
+    var lieu = (document.querySelector('input[name="venue"]') || {}).value || '';
+    if (!lieu.trim()) { alert('Indiquez d\'abord le lieu de l\'événement.'); return; }
+    btn.disabled = true; btn.textContent = 'Calcul en cours…';
+    var geo = null;
+    fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(lieu + ', France'))
+      .then(function (r) { return r.json(); }).then(function (g) {
+        if (!g || !g[0]) throw new Error('lieu introuvable');
+        geo = g[0];
+        return fetch('https://router.project-osrm.org/route/v1/driving/' + SO_LON + ',' + SO_LAT + ';' + geo.lon + ',' + geo.lat + '?overview=full&geometries=geojson');
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (!d.routes || !d.routes[0]) throw new Error('itinéraire indisponible');
+        var rt = d.routes[0];
+        last = { rt: Math.round(rt.distance / 500) * 2, ow: Math.round(rt.distance / 1000), min: Math.round(rt.duration / 60) };
+        document.getElementById('kmF').value = last.rt;
+        document.getElementById('kmOW').value = last.ow;
+        info();
+        loadL(function () {
+          if (!map) {
+            map = L.map('mapRoute', { scrollWheelZoom: false });
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 18 }).addTo(map);
+            layer = L.layerGroup().addTo(map);
+          }
+          document.getElementById('mapRoute').style.display = 'block';
+          layer.clearLayers();
+          L.polyline(rt.geometry.coordinates.map(function (c) { return [c[1], c[0]]; }), { color: '#c9a24b', weight: 4, opacity: 0.9 }).addTo(layer);
+          L.circleMarker([SO_LAT, SO_LON], { radius: 6, color: '#3d6a8f', fillColor: '#3d6a8f', fillOpacity: 1 }).addTo(layer).bindPopup('Départ — Saint-Omer');
+          L.circleMarker([+geo.lat, +geo.lon], { radius: 6, color: '#b3402e', fillColor: '#b3402e', fillOpacity: 1 }).addTo(layer).bindPopup(geo.display_name.split(',')[0]);
+          map.fitBounds(layer.getBounds().pad(0.25));
+          setTimeout(function () { map.invalidateSize(); }, 60);
+        });
+        reset();
+      }).catch(function (e) { reset(); alert('Calcul impossible (' + (e.message || 'réseau') + ') — saisissez les km à la main.'); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="express"]'), function (r) { r.addEventListener('change', info); });
 })();
 </script>`, { nav: ADMIN_NAV, logout: true });
 }
