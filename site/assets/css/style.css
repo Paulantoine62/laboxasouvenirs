@@ -643,3 +643,14 @@ h2 { font-size: clamp(1.7rem, 3.4vw, 2.5rem); line-height: 1.18; }
 .avis__meta { font-weight: 400; font-size: .78rem; color: var(--muted); margin-left: .3rem; }
 .avis .quote figcaption { display: flex; align-items: center; flex-wrap: wrap; }
 @media (max-width: 640px) { .brand__name { font-size: 1.02rem; } .nav { gap: .85rem; } }
+
+/* ---------- Boutons icones contact + espace entre marque et menu ---------- */
+.icobtns { display: flex; gap: .7rem; align-items: center; }
+.icobtn { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%;
+  background: var(--accent); text-decoration: none; transition: transform .18s ease, background .18s ease; }
+.icobtn:hover { transform: translateY(-2px); background: var(--accent-dark); }
+.icobtn--wa { background: #1faa59; } .icobtn--wa:hover { background: #178a47; }
+.icobtn--ig { background: #c13584; } .icobtn--ig:hover { background: #9c2a6b; }
+.site-header__inner .brand { margin-right: 2.6rem; }
+.site-header__inner { gap: 2.2rem; }
+@media (max-width: 700px) { .site-header__inner .brand { margin-right: 1rem; } .site-header__inner { gap: 1rem; } }

@@ -107,7 +107,7 @@ const CATALOG = [
 const STEP_DEFS = [["devis", "Devis & réservations"], ["contrat", "Contrat signé"], ["acompte", "Acompte reçu"], ["jourj", "Votre événement"], ["galerie", "Galerie livrée"], ["avis", "Votre avis"]];
 const WHATS = "33672515268";
 const CONTACT_MAIL = "contact@laboxasouvenirs.fr";
-const GOGLE_REVIEW = "";
+const GOGLE_REVIEW = "https://urls.fr/6XmKDe";
 /* --- Garde-fou stockage en ligne (R2) : plafond gratuit 10 Go, ne jamais payer --- */
 const R2_LIMITE = 10_000_000_000; /* 10 Go */
 let _r2usage = { at: 0, octets: 0 };
@@ -525,7 +525,7 @@ async function post(url,data){const r=await fetch(url,{method:'POST',headers:{'C
 }
 
 /* ============ Portail : invité + client en grand, photographe en discret ============ */
-function portalPage(msg) {
+function portalPage(msg, pro) {
   return layout("Portail", `
 <section class="hero-login" style="min-height:88vh"><div class="wrap" style="position:relative;z-index:1;padding:3rem 1rem;display:flex;flex-direction:column;min-height:82vh">
   ${msg ? `<p class="center" style="margin:0 0 1rem"><span class="card" style="display:inline-block;padding:.6rem 1.2rem;color:#b3402e;font-weight:600">${esc(msg)}</span></p>` : ""}
@@ -543,8 +543,8 @@ function portalPage(msg) {
     </div>
   </div>
   <p class="center" style="margin-top:auto;padding-top:1.6rem;font-size:.72rem;color:#fff;opacity:.55">
-    <details style="display:inline-block;text-align:left">
-      <summary style="cursor:pointer;opacity:.8;font-size:.72rem">Accès loueurs</summary>
+    <details style="display:inline-block;text-align:left"${pro ? " open" : ""}>
+      <summary style="cursor:pointer;font-size:.8rem;${pro ? "opacity:1;font-weight:700;font-size:.95rem" : "opacity:.8;font-size:.72rem"}">Espace gestionnaire — Paul &amp; Etienne</summary>
       <form method="post" action="/login" style="margin-top:.7rem">
         <input name="email" type="email" placeholder="e-mail" required style="width:min(220px,100%);padding:.35rem .6rem" autocomplete="username">
         <input name="pass" type="password" placeholder="mot de passe" required style="width:min(220px,100%);padding:.35rem .6rem;margin-top:.4rem" autocomplete="current-password">
@@ -2504,6 +2504,7 @@ export default {
         const token = await signToken(env, { u: u.id, r: u.role });
         return redirect(u.role === "admin" ? "/admin" : "/espace", cookieHeader(token));
       }
+      if (path === "/login" && !isPost) return html(portalPage(null, url.searchParams.get("pro") === "1"));
       if (path === "/logout" && isPost) return redirect("/", cookieHeader("", 0));
       if (path === "/legal") return html(legalPage());
       if (path === "/guest" && isPost) {
@@ -2767,7 +2768,7 @@ export default {
 
       /* ---------- Galerie ---------- */
       if (path === "/") {
-        if (!s) return html(portalPage());
+        if (!s) return html(portalPage(null, url.searchParams.get("pro") === "1"));
         if (s.role === "admin") return redirect("/admin");
         if (s.role === "client") return redirect("/espace");
         return new Response(await galleryPage(s, "guest"), { headers: { "Content-Type": "text/html; charset=utf-8" } });
