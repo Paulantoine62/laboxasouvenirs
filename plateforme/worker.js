@@ -215,7 +215,7 @@ async function ensureContractForQuote(q) {
   const ex = await DB.prepare(`SELECT id FROM contracts WHERE quote_id=? ORDER BY id DESC LIMIT 1`).bind(q.id).first();
   if (ex) return ex.id;
   const r = await DB.prepare(`INSERT INTO contracts (quote_id, event_id, client_name, client_email, phone, event_date, venue, acompte_pct, items, total, token) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
-    .bind(q.id, q.event_id, q.client_name, q.client_email, q.client_phone || null, q.event_date || null, q.venue || null, 20, q.items, q.total || itemsTotal(parseItems(q.items)), rnd(12)).run();
+    .bind(q.id, q.event_id, q.client_name, q.client_email, q.client_phone || null, q.event_date || null, q.venue || null, 30, q.items, q.total || itemsTotal(parseItems(q.items)), rnd(12)).run();
   return r.meta.last_row_id;
 }
 /* copie signée rangée dans le dossier R2 de l'événement */
@@ -825,7 +825,7 @@ function docInvoicePage(v, isAdmin) {
   ${docClientBlock(v.client_name, v.client_email, "", v.event_date, v.venue, null, null, v.address, v.siret)}
   ${docItemsTable(items)}
   <p class="tot">Total : ${money(itemsTotal(items))}</p>
-  <p class="muted">À régler à réception. L'acompte (20 % de la prestation) est demandé à la signature du contrat, le solde avant la remise des photos.</p>
+  <p class="muted">À régler à réception. Le dépôt de réservation (30 % de la location) est demandé à la signature du contrat, le solde avant la livraison du matériel.</p>
   <p class="legal">${DOC_LEGAL}</p>
   ${isAdmin ? `<p class="no-print" style="margin-top:1.2rem"><form method="post" action="/admin/factures/${v.id}/status" style="display:inline"><input type="hidden" name="status" value="envoyée"><button class="btn small ghost">Marquer envoyée</button></form> <form method="post" action="/admin/factures/${v.id}/status" style="display:inline"><input type="hidden" name="status" value="acompte"><button class="btn small ghost">Acompte reçu</button></form> <form method="post" action="/admin/factures/${v.id}/status" style="display:inline"><input type="hidden" name="status" value="payée"><button class="btn small">Marquer payée</button></form></p>` : ""}
   <p style="margin-top:1rem"><button class="btn ghost small" onclick="window.print()">Imprimer / PDF</button> <a class="btn ghost small" href="${isAdmin ? "/admin/factures" : "/espace"}">← Retour</a></p></div>`);
@@ -3210,7 +3210,44 @@ export default {
         }
         m = path.match(/^\/admin\/mailing\/(\d+)\/delete$/);
         if (m && isPost) { await DB.prepare(`DELETE FROM campaigns WHERE id=?`).bind(+m[1]).run(); return redirect("/admin/mailing"); }
-        m = path.match(/^\/admin\/mailing\/(\d+)$/);
+                m = path.match(/^\/admin\/mailing\/(\d+)\/send-sms$/);
+        if (m && isPost) {
+          const p = await DB.prepare(`SELECT * FROM campaigns WHERE id=?`).bind(+m[1]).first();
+          if (!p) return redirect("/admin/mailing");
+          const phones = (JSON.parse(p.phones || "[]")).filter(Boolean);
+          if (!phones.length) return redirect("/admin/mailing?m=Aucun+numero+de+telephone+dans+cette+campagne");
+          const intl = (ph) => "+33" + String(ph).replace(/^\D?0?/, "").replace(/[^\d]/g, "").slice(-9);
+          const msg = (p.body || p.subject || "").slice(0, 480);
+          let ok = 0, ko = 0, mode = "";
+          if (ENV.TWILIO_ACCOUNT_SID && ENV.TWILIO_AUTH_TOKEN && ENV.TWILIO_FROM) {
+            mode = "Twilio";
+            for (const ph of phones) {
+              try {
+                const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${ENV.TWILIO_ACCOUNT_SID}/Messages.json`, {
+                  method: "POST",
+                  headers: { Authorization: "Basic " + btoa(ENV.TWILIO_ACCOUNT_SID + ":" + ENV.TWILIO_AUTH_TOKEN), "Content-Type": "application/x-www-form-urlencoded" },
+                  body: new URLSearchParams({ To: intl(ph), From: ENV.TWILIO_FROM, Body: msg }).toString(),
+                });
+                res.ok ? ok++ : ko++;
+              } catch { ko++; }
+            }
+          } else if (ENV.SMSAPI_APIKEY) {
+            mode = "SMSAPI";
+            try {
+              const res = await fetch("https://rest.smsapi.com/sms", {
+                method: "POST",
+                headers: { Authorization: "Bearer " + ENV.SMSAPI_APIKEY, "Content-Type": "application/json" },
+                body: JSON.stringify({ from: ENV.SMSAPI_FROM || "LaBoxASouvenirs", to: phones.map(intl), text: msg, flash: false }),
+              });
+              if (res.ok) ok = phones.length; else ko = phones.length;
+            } catch { ko = phones.length; }
+          } else {
+            return redirect("/admin/mailing?m=Passerelle+SMS+non+configuree (envoie moi les cles Twilio ou SMSAPI)");
+          }
+          await DB.prepare(`UPDATE campaigns SET statut=statut || '-sms' WHERE id=?`).bind(p.id).run();
+          return redirect(`/admin/mailing?m=SMS (${mode}) : ${ok} envoyes, ${ko} echecs`);
+        }
+m = path.match(/^\/admin\/mailing\/(\d+)$/);
         if (m && !isPost) {
           const p = await DB.prepare(`SELECT * FROM campaigns WHERE id=?`).bind(+m[1]).first();
           if (!p) return redirect("/admin/mailing");
@@ -3224,7 +3261,7 @@ export default {
   <p><a href="/admin/mailing">← Mailing</a></p>
   <h3>${esc(p.name)} — préparateurs SMS</h3>
   <div class="card"><b>Message :</b><p style="white-space:pre-wrap">${esc(p.body || p.subject)}</p></div>
-  <p class="muted" style="font-size:.85rem">Sur téléphone, chaque bouton ouvre ton application SMS (ou WhatsApp) pré-remplie — un clic par destinataire. Depuis un ordinateur, utilise WhatsApp Web.</p>
+  ${phones.length ? `<form method="post" action="/admin/mailing/${p.id}/send-sms" style="margin:0 0 1rem" onsubmit="return confirm('Envoyer ce SMS a ${phones.length} contact(s) via la passerelle configuree ?')"><button class="btn">Envoyer par la passerelle SMS</button></form>` : ""}<p class="muted" style="font-size:.85rem">Sur téléphone, chaque bouton ouvre ton application SMS (ou WhatsApp) pré-remplie — un clic par destinataire. Depuis un ordinateur, utilise WhatsApp Web.</p>
   ${phones.length ? `<ul style="list-style:none;padding:0">${links}</ul>` : `<p class="muted">Aucun numéro de téléphone dans cette campagne (contacts sans téléphone).</p>`}
 </div>`, { nav: ADMIN_NAV, logout: true }));
         }
@@ -3585,7 +3622,7 @@ export default {
             if (!x) return redirect("/admin/devis");
             const tok = rnd(12);
             const r = await DB.prepare(`INSERT INTO contracts (quote_id, event_id, client_name, client_email, phone, address, event_date, venue, duree, start_t, end_t, acompte_pct, balance_due, items, total, token) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-              .bind(x.id, x.event_id, String(f.client_name).trim().slice(0, 120), x.client_email, String(f.phone || "").slice(0, 30) || null, String(f.address || "").slice(0, 200) || null, f.event_date || null, String(f.venue || "").slice(0, 120) || null, String(f.duree || "").slice(0, 20) || null, String(f.start_t || "").slice(0, 10) || null, String(f.end_t || "").slice(0, 10) || null, Math.min(100, Math.max(0, +f.acompte_pct || 20)), f.balance_due || null, x.items, x.total, tok).run();
+              .bind(x.id, x.event_id, String(f.client_name).trim().slice(0, 120), x.client_email, String(f.phone || "").slice(0, 30) || null, String(f.address || "").slice(0, 200) || null, f.event_date || null, String(f.venue || "").slice(0, 120) || null, String(f.duree || "").slice(0, 20) || null, String(f.start_t || "").slice(0, 10) || null, String(f.end_t || "").slice(0, 10) || null, Math.min(100, Math.max(0, +f.acompte_pct || 30)), f.balance_due || null, x.items, x.total, tok).run();
             await DB.prepare(`UPDATE quotes SET status='contrat' WHERE id=?`).bind(x.id).run();
             return redirect(`/doc/c/${r.meta.last_row_id}`);
           }
