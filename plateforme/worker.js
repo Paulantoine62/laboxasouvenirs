@@ -651,7 +651,7 @@ async function espacePage(s) {
     </div>
     <div class="card center">
       <h3>Laisser un avis</h3>
-      ${myAvis ? `<p class="muted">Merci ! Votre avis est déposé (${myAvis.stars}/5).</p><p class="welcome" style="text-align:left;margin-bottom:0">« ${esc((myAvis.text || "").slice(0, 140))}${(myAvis.text || "").length > 140 ? "…" : ""} »</p>` : ev && ev.published ? `<p class="muted">Votre galerie est en ligne — quelques mots sur Google m'aideraient beaucoup !</p><a class="btn" style="width:100%" target="_blank" rel="noopener" href="https://urls.fr/NZ9LFl">Laisser un avis Google ↗</a>` : `<p class="muted">Proposé dès la publication de votre galerie.</p>`}
+      ${myAvis ? `<p class="muted">Merci ! Votre avis est déposé (${myAvis.stars}/5).</p><p class="welcome" style="text-align:left;margin-bottom:0">« ${esc((myAvis.text || "").slice(0, 140))}${(myAvis.text || "").length > 140 ? "…" : ""} »</p>` : ev && ev.published ? `<p class="muted">Votre galerie est en ligne — quelques mots sur Google nous aideraient beaucoup !</p>${GOGLE_REVIEW ? `<a class="btn" style="width:100%" target="_blank" rel="noopener" href="${GOGLE_REVIEW}">Laisser un avis Google ↗</a>` : ""}` : `<p class="muted">Proposé dès la publication de votre galerie.</p>`}
     </div>
   </div>
   <div class="card" style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap">
@@ -3063,7 +3063,7 @@ export default {
           if (!u || (await pbkdf2(f.current, u.pass_salt)) !== u.pass_hash) return html(loginPage("Mot de passe actuel incorrect."), 403);
           const salt = rnd(16);
           await DB.prepare(`UPDATE users SET pass_salt=?, pass_hash=? WHERE id=?`).bind(salt, await pbkdf2(f.next, salt), s.user.id).run();
-          return redirect("/admin/account?ok");
+          return redirect("/admin/account?ok=1");
         }
         m = path.match(/^\/admin\/client\/(\d+)\/reset$/);
         if (m && isPost) {
