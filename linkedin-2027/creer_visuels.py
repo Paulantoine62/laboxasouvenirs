@@ -111,29 +111,49 @@ def couverture(lang="fr"):
     W, H = 1584, 396
     img = Image.new("RGB", (W, H), BRUN)
     d = ImageDraw.Draw(img)
-    cadre(d, W, H, 18)
     if lang == "fr":
-        nom, tag, ligne3 = "La Box à Souvenirs", "Borne photo en bois véritable", "Hauts-de-France  ·  Livraison & installation  ·  Galerie en ligne incluse"
+        nom, tag, liste = "La Box à Souvenirs", "Borne photo en bois véritable", "MARIAGES · FÊTES D'ENTREPRISE · ÉVÉNEMENTS  —  HAUTS-DE-FRANCE"
     else:
-        nom, tag, ligne3 = "La Box à Souvenirs", "A real wooden photo booth", "Northern France  ·  Delivery & setup  ·  Online gallery included"
-    x = 96
-    f_n = ImageFont.truetype(F("georgiab.ttf"), 76)
-    d.text((x, 76), nom, font=f_n, fill=CREME)
-    f_t = ImageFont.truetype(F("georgiai.ttf"), 34)
-    d.text((x, 178), tag, font=f_t, fill=OR)
-    f_3 = ImageFont.truetype(F("georgia.ttf"), 26)
-    d.text((x, 238), ligne3, font=f_3, fill=(214, 203, 188))
-    f_u = ImageFont.truetype(F("georgiab.ttf"), 30)
-    d.text((x, 300), "laboxasouvenirs.fr", font=f_u, fill=OR)
-    # pastille creme derriere le logo (son texte est brun, sinon illisible sur fond sombre)
-    cx, cy, R = W - 96 - 130, H // 2, 138
-    d.rounded_rectangle([cx - R, cy - R, cx + R, cy + R], radius=R, fill=CREME)
-    lg = Image.open(LOGO).convert("RGBA")
-    r = 220 / lg.height
-    lg = lg.resize((int(lg.width * r), 220), Image.LANCZOS)
-    img.paste(lg, (cx - lg.width // 2, cy - lg.height // 2), lg)
+        nom, tag, liste = "La Box à Souvenirs", "A real wooden photo booth", "WEDDINGS · CORPORATE EVENTS · CELEBRATIONS  —  NORTHERN FRANCE"
+    x = 132
+    d.text((x, 104), nom, font=ImageFont.truetype(F("georgiab.ttf"), 74), fill=CREME)
+    d.line([x, 208, x + 72, 208], fill=OR, width=2)
+    d.text((x, 232), tag, font=ImageFont.truetype(F("georgiai.ttf"), 33), fill=OR)
+    texte(d, (x, 290), liste, ImageFont.truetype(F("georgia.ttf"), 22), (172, 150, 100), esp=3)
+    f_u = ImageFont.truetype(F("georgia.ttf"), 24)
+    d.text((W - 64 - d.textlength("laboxasouvenirs.fr", font=f_u), H - 58), "laboxasouvenirs.fr", font=f_u, fill=(214, 203, 188))
     out = os.path.join(HERE, "couverture-pro.png" if lang == "fr" else "couverture-pro-en.png")
     img.save(out)
     print(out)
 
+# ------------------------------------------------- couverture PAGE ENTREPRISE 1128x191
+def couverture_entreprise(lang="fr"):
+    W, H = 1128, 191
+    img = Image.new("RGB", (W, H), BRUN)
+    d = ImageDraw.Draw(img)
+    if lang == "fr":
+        accroche = "La borne photo de vos événements d'entreprise"
+        liste = "SÉMINAIRES · ARBRES DE NOËL · CSE · INAUGURATIONS"
+        url = "laboxasouvenirs.fr"
+    else:
+        accroche = "The photo booth for your corporate events"
+        liste = "SEMINARS · HOLIDAY PARTIES · OPENINGS · LAUNCHES"
+        url = "laboxasouvenirs.fr"
+    x0 = 292                      # zone libre a gauche : le logo LinkedIn de la page se superpose ici
+    x1 = W - 56                   # marge droite
+    f_a = ImageFont.truetype(F("georgia.ttf"), 40)
+    while d.textlength(accroche, font=f_a) > x1 - x0:
+        f_a = ImageFont.truetype(F("georgia.ttf"), f_a.size - 1)
+    ya = 44
+    d.text((x0, ya), accroche, font=f_a, fill=CREME)
+    d.line([x0, ya + 62, x0 + 64, ya + 62], fill=OR, width=2)
+    f_l = ImageFont.truetype(F("georgia.ttf"), 19)
+    texte(d, (x0, ya + 82), liste, f_l, (172, 150, 100), esp=3)
+    f_u = ImageFont.truetype(F("georgia.ttf"), 20)
+    d.text((x1 - d.textlength(url, font=f_u), H - 44), url, font=f_u, fill=OR)
+    out = os.path.join(HERE, "couverture-entreprise.png" if lang == "fr" else "couverture-entreprise-en.png")
+    img.save(out)
+    print(out)
+
 carte_voeux("fr"); carte_voeux("en"); couverture("fr"); couverture("en")
+couverture_entreprise("fr"); couverture_entreprise("en")
