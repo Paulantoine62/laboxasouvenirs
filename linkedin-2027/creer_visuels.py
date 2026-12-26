@@ -16,7 +16,18 @@ OR = (201, 162, 75)
 OR_FOnce = (169, 132, 60)
 MUTE = (111, 103, 94)
 LOGOS = ["barriere.png", "ingeo.png", "mousquetaires.png", "najeti.png", "rte.png", "tecnomat.png"]
-PHOTOS = ["img_0558.webp", "img_0559.webp", "img_0561.webp", "img_0562.webp"]
+PHOTOS = ["img_0558.webp", "img_5064.webp", "img_4792.webp", "img_4793.webp"]
+
+def save_robuste(img, out):
+    import io, time
+    buf = io.BytesIO(); img.save(buf, format="PNG")
+    for i in range(15):
+        try:
+            with open(out, "wb") as f: f.write(buf.getvalue())
+            return
+        except OSError:
+            time.sleep(1.2)
+    raise OSError("fichier verrouille: " + out)
 
 def texte(d, xy, s, font, fill, esp=0, centre=None):
     if esp:
@@ -89,9 +100,9 @@ def carte_voeux(lang="fr"):
         r = min((lw - 22) / lg.width, (lh - 18) / lg.height)
         lg = lg.resize((int(lg.width * r), int(lg.height * r)), Image.LANCZOS)
         img.paste(lg, (x + (lw - lg.width) // 2, y + (lh - lg.height) // 2))
-    texte(d, (0, y + lh + 96), bas, ImageFont.truetype(F("georgia.ttf"), 25), MUTE, centre=W // 2)
+    texte(d, (0, H - 120), bas, ImageFont.truetype(F("georgia.ttf"), 25), MUTE, centre=W // 2)
     out = os.path.join(HERE, "voeux-2027-carre.png" if lang == "fr" else "voeux-2027-carre-en.png")
-    img.save(out); print(out)
+    save_robuste(img, out); print(out)
 
 # ---------------------------------------------------------------- couverture page entreprise 1128x191
 def couverture_entreprise(lang="fr"):
@@ -115,7 +126,7 @@ def couverture_entreprise(lang="fr"):
     f_u = ImageFont.truetype(F("georgia.ttf"), 20)
     d.text((x1 - d.textlength("laboxasouvenirs.fr", font=f_u), H - 46), "laboxasouvenirs.fr", font=f_u, fill=MUTE)
     out = os.path.join(HERE, "couverture-entreprise.png" if lang == "fr" else "couverture-entreprise-en.png")
-    img.save(out); print(out)
+    save_robuste(img, out); print(out)
 
 # ---------------------------------------------------------------- couverture profil 1584x396
 def couverture(lang="fr"):
@@ -134,7 +145,7 @@ def couverture(lang="fr"):
     f_u = ImageFont.truetype(F("georgia.ttf"), 24)
     d.text((W - 80 - d.textlength("laboxasouvenirs.fr", font=f_u), H - 62), "laboxasouvenirs.fr", font=f_u, fill=MUTE)
     out = os.path.join(HERE, "couverture-pro.png" if lang == "fr" else "couverture-pro-en.png")
-    img.save(out); print(out)
+    save_robuste(img, out); print(out)
 
 carte_voeux("fr"); carte_voeux("en")
 couverture_entreprise("fr"); couverture_entreprise("en")
