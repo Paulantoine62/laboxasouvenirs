@@ -2046,7 +2046,8 @@ async function adminQuoteForm(q, src) {
     <p class="muted" style="margin-top:0">Remplissez les cases, cochez la formule et les options — le devis se construit tout seul. Une formule cochée remplit les lignes : <b>ensuite, les prix que tu changes dans les lignes ont toujours la priorité</b> (geste commercial), ils ne seront jamais écrasés.</p>
     <form method="post" action="${editId ? `/admin/devis/${editId}/edit` : "/admin/devis/new"}">
       <div class="row">
-        <div><label>Nom des clients *</label><input name="client_name" required value="${esc(prefill.client_name)}" placeholder="Jeanne Dupont & Rémi Martin"></div>
+        <div><label>Prénom (particulier — vide si société)</label><input id="qprenom" value="" placeholder="Sophie"></div>
+        <div><label>Nom ou société *</label><input name="client_name" id="qnom" required value="${esc(prefill.client_name)}" placeholder="Sophie Dupont — ou raison sociale"></div>
       </div>
       <div class="row">
         <div><label>SIRET (société — remplit le nom et l&#8217;adresse tout seul)</label><input name="siret" id="siret" inputmode="numeric" maxlength="14" value="${esc(src && src.siret || "")}" placeholder="14 chiffres"></div>
@@ -2071,9 +2072,17 @@ async function adminQuoteForm(q, src) {
               if (ad && r0.siege && r0.siege.adresse) ad.value = r0.siege.adresse;
               siret.value = v;
             })
-            .catch(function(){ alert("Registre indisponible — verific manually."); });
+            .catch(function(){ alert("Registre officiel indisponible — vérifiez manuellement."); });
         });
-        document.querySelector("input[name=\"client_name\"]").addEventListener("input", function(e){ e.target.dataset.manual = "1"; });
+        document.getElementById("qnom").addEventListener("input", function(e){ e.target.dataset.manual = "1"; });
+        siret.addEventListener("blur", function(){ setTimeout(function(){ var pr = document.getElementById("qprenom"); if (pr && siret.value.replace(/\D/g, "").length === 14) pr.value = ""; }, 300); });
+        siret.closest("form").addEventListener("submit", function(ev){
+          var pre = document.getElementById("qprenom"), nm = document.getElementById("qnom");
+          if (pre && pre.value.trim() && nm.value.trim() && nm.value.indexOf(pre.value.trim()) === -1) nm.value = pre.value.trim() + " " + nm.value.trim();
+          var ad = document.getElementById("qaddr");
+          var pro = siret.value.replace(/\D/g, "").length === 14;
+          if (!pro && !(ad && ad.value.trim())) { if (!confirm("Pas d'adresse pour ce particulier — le contrat aura une case « Demeurant » vide. Continuer ?")) { ev.preventDefault(); return; } }
+        });
       })();
       </script>
         <div><label>1ᵉʳ e-mail</label><input name="client_email" type="email" value="${esc(prefill.client_email)}"></div>
