@@ -2,18 +2,74 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://www.laboxasouvenirs.fr/</loc>
+    <lastmod>2026-12-26</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="https://www.laboxasouvenirs.fr/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.laboxasouvenirs.fr/en/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.laboxasouvenirs.fr/"/>
   </url>
   <url>
     <loc>https://www.laboxasouvenirs.fr/en/</loc>
+    <lastmod>2026-12-26</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.laboxasouvenirs.fr/en/"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://www.laboxasouvenirs.fr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.laboxasouvenirs.fr/"/>
   </url>
-  <url><loc>https://www.laboxasouvenirs.fr/formules.html</loc></url>
-  <url><loc>https://www.laboxasouvenirs.fr/en/formules.html</loc></url>
-  <url><loc>https://www.laboxasouvenirs.fr/contact.html</loc></url>
-  <url><loc>https://www.laboxasouvenirs.fr/en/contact.html</loc></url>
-  <url><loc>https://www.laboxasouvenirs.fr/professionnels.html</loc></url>
-  <url><loc>https://www.laboxasouvenirs.fr/en/professionnels.html</loc></url>
+  <url>
+    <loc>https://www.laboxasouvenirs.fr/borne-photo-saint-omer.html</loc>
+    <lastmod>2026-12-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.laboxasouvenirs.fr/borne-photo-saint-omer.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.laboxasouvenirs.fr/en/photo-booth-saint-omer.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.laboxasouvenirs.fr/borne-photo-saint-omer.html"/>
+  </url>
+  <url>
+    <loc>https://www.laboxasouvenirs.fr/en/photo-booth-saint-omer.html</loc>
+    <lastmod>2026-12-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.laboxasouvenirs.fr/en/photo-booth-saint-omer.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.laboxasouvenirs.fr/borne-photo-saint-omer.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.laboxasouvenirs.fr/borne-photo-saint-omer.html"/>
+  </url>
+  <url>
+    <loc>https://www.laboxasouvenirs.fr/formules.html</loc>
+    <lastmod>2026-12-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.laboxasouvenirs.fr/formules.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.laboxasouvenirs.fr/en/formules.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.laboxasouvenirs.fr/formules.html"/>
+  </url>
+  <url>
+    <loc>https://www.laboxasouvenirs.fr/en/formules.html</loc>
+    <lastmod>2026-12-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.laboxasouvenirs.fr/en/formules.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.laboxasouvenirs.fr/formules.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.laboxasouvenirs.fr/formules.html"/>
+  </url>
+  <url>
+    <loc>https://www.laboxasouvenirs.fr/professionnels.html</loc>
+    <lastmod>2026-12-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.laboxasouvenirs.fr/professionnels.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.laboxasouvenirs.fr/en/professionnels.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.laboxasouvenirs.fr/professionnels.html"/>
+  </url>
+  <url>
+    <loc>https://www.laboxasouvenirs.fr/en/professionnels.html</loc>
+    <lastmod>2026-12-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.laboxasouvenirs.fr/en/professionnels.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.laboxasouvenirs.fr/professionnels.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.laboxasouvenirs.fr/professionnels.html"/>
+  </url>
+  <url>
+    <loc>https://www.laboxasouvenirs.fr/contact.html</loc>
+    <lastmod>2026-12-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.laboxasouvenirs.fr/contact.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.laboxasouvenirs.fr/en/contact.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.laboxasouvenirs.fr/contact.html"/>
+  </url>
+  <url>
+    <loc>https://www.laboxasouvenirs.fr/en/contact.html</loc>
+    <lastmod>2026-12-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.laboxasouvenirs.fr/en/contact.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.laboxasouvenirs.fr/contact.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.laboxasouvenirs.fr/contact.html"/>
+  </url>
+  <url><loc>https://www.laboxasouvenirs.fr/mentions-legales.html</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://www.laboxasouvenirs.fr/confidentialite.html</loc><lastmod>2026-12-26</lastmod></url>
 </urlset>

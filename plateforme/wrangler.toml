@@ -8,7 +8,8 @@ compatibility_date = "2025-06-01"
 # --- Domaine de la plateforme (DNS + TLS crees automatiquement par Cloudflare) ---
 # ATTENTION : doit rester AVANT les sections [[...]] sinon TOML le range dans r2_buckets
 routes = [
-  { pattern = "galerie.laboxasouvenirs.fr", custom_domain = true }
+  { pattern = "galerie.laboxasouvenirs.fr", custom_domain = true },
+  { pattern = "gestion.laboxasouvenirs.fr", custom_domain = true }
 ]
 
 [vars]
