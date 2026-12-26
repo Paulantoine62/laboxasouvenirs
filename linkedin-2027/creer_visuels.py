@@ -16,7 +16,7 @@ OR = (201, 162, 75)
 OR_FOnce = (169, 132, 60)
 MUTE = (111, 103, 94)
 LOGOS = ["barriere.png", "ingeo.png", "mousquetaires.png", "najeti.png", "rte.png", "tecnomat.png"]
-PHOTOS = ["img_0558.webp", "img_5064.webp", "img_4792.webp", "img_4793.webp"]
+PHOTOS = ["img_4790.webp", "img_5064.webp", "img_4792.webp", "img_4793.webp"]
 
 def save_robuste(img, out):
     import io, time
@@ -110,10 +110,10 @@ def couverture_entreprise(lang="fr"):
     img = Image.new("RGB", (W, H), CREME)
     d = ImageDraw.Draw(img)
     if lang == "fr":
-        accroche = "La borne photo de vos événements d'entreprise"
+        accroche = "La borne photo de tous vos événements d'entreprise"
         liste = "SÉMINAIRES · ARBRES DE NOËL · CSE · INAUGURATIONS"
     else:
-        accroche = "The photo booth for your corporate events"
+        accroche = "The photo booth for all your corporate events"
         liste = "SEMINARS · HOLIDAY PARTIES · OPENINGS · LAUNCHES"
     x0, x1 = 292, W - 60
     f_a = ImageFont.truetype(F("georgiab.ttf"), 40)
