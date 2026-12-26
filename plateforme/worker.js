@@ -268,7 +268,7 @@ async function ensureDb(env) {
   for (const col of ["phone TEXT", "email2 TEXT", "phone2 TEXT", "invited INTEGER DEFAULT 0", "invite_token TEXT", "first_name TEXT", "last_name TEXT"]) {
     try { await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${col}`).run(); } catch { }
   }
-  for (const col of ["client_email2 TEXT", "client_phone2 TEXT", "token TEXT", "signed_name TEXT", "signed_at TEXT", "signed_key TEXT", "remise REAL DEFAULT 0", "siret TEXT", "address TEXT"]) {
+  for (const col of ["client_email2 TEXT", "client_phone2 TEXT", "token TEXT", "signed_name TEXT", "signed_at TEXT", "signed_key TEXT", "remise REAL DEFAULT 0", "siret TEXT", "address TEXT", "paid_amount REAL DEFAULT 0", "paid_at TEXT"]) {
     try { await env.DB.prepare(`ALTER TABLE quotes ADD COLUMN ${col}`).run(); } catch { }
   }
   try { await env.DB.prepare(`ALTER TABLE events ADD COLUMN facture_demandee TEXT`).run(); } catch { }
@@ -298,6 +298,7 @@ async function ensureDb(env) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       adate TEXT, fournisseur TEXT DEFAULT '', nb INTEGER DEFAULT 0, prix REAL DEFAULT 0,
       notes TEXT DEFAULT '', created TEXT DEFAULT (datetime('now')))`).run();
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT)`).run();
   } catch { }
   try {
     await env.DB.prepare(`CREATE TABLE IF NOT EXISTS social_posts (
@@ -1169,7 +1170,7 @@ async function fav(id,btn){
 let DB, BUCKET, ENV, ORIGIN;
 
 /* Pré-catégories = étapes de la journée de événement (modifiables ici) */
-const PHOTO_CATS = ["Préparatifs", "Cérémonie", "Cocktail", "Portrait de couple", "Soirée", "Drone", "Famille", "Détails & décor"];
+const PHOTO_CATS = ["Installation de la borne", "Devant la borne", "Groupes & rires", "Tirages souvenirs", "Le décor", "Autres"];
 function bindEnv(env) { DB = env.DB; BUCKET = env.BUCKET; ENV = env; }
 async function env_Photos(eventId) {
   const r = await DB.prepare(`SELECT * FROM photos WHERE event_id=? ORDER BY base`).bind(eventId).all();
@@ -1887,7 +1888,7 @@ document.getElementById('copier').addEventListener('click', function(){
 }
 
 /* ================= Devis & Factures (admin) ================= */
-const ADMIN_NAV = `<a class="btn ghost small" href="/admin">Événements</a> <a class="btn ghost small" href="/admin/ca">CA</a> <a class="btn ghost small" href="/admin/contacts">Contacts</a> <a class="btn ghost small" href="/admin/demandes">Demandes</a> <a class="btn ghost small" href="/admin/devis">Devis</a> <a class="btn ghost small" href="/admin/factures">Factures</a> <a class="btn ghost small" href="/admin/users">Équipes</a> <a class="btn ghost small" href="/admin/reseaux">Réseaux</a> <a class="btn ghost small" href="/admin/rouleaux">Rouleaux</a> <a class="btn ghost small" href="/admin/mailing">Mailing</a> <a class="btn ghost small" href="/admin/site">Site</a> <a class="btn ghost small" href="/admin/account">Mon compte</a>`;
+const ADMIN_NAV = `<a class="btn ghost small" href="/admin">Événements</a> <a class="btn ghost small" href="/admin/ca">CA</a> <a class="btn ghost small" href="/admin/contacts">Contacts</a> <a class="btn ghost small" href="/admin/demandes">Demandes</a> <a class="btn ghost small" href="/admin/devis">Devis</a> <a class="btn ghost small" href="/admin/factures">Factures</a> <a class="btn ghost small" href="/admin/settings">Paiements</a> <a class="btn ghost small" href="/admin/users">Équipes</a> <a class="btn ghost small" href="/admin/reseaux">Réseaux</a> <a class="btn ghost small" href="/admin/rouleaux">Rouleaux</a> <a class="btn ghost small" href="/admin/mailing">Mailing</a> <a class="btn ghost small" href="/admin/site">Site</a> <a class="btn ghost small" href="/admin/account">Mon compte</a>`;
 
 function quoteRef(x) { return `DEV-${(x.created || "").slice(0, 4)}-${String(x.id).padStart(3, "0")}`; }
 function conRow(x) {
@@ -2288,9 +2289,9 @@ async function adminContratForm(devisId) {
         <div><label>Lieu / ville</label><input name="venue" value="${esc(x.venue || "")}"></div>
       </div>
       <div class="row">
-        <div><label>Durée (heures)</label><input name="duree" placeholder="9" value=""></div>
-        <div><label>Heure de début</label><input name="start_t" placeholder="14:00"></div>
-        <div><label>Heure de fin</label><input name="end_t" placeholder="23:30"></div>
+        <div><label>Installation (date &amp; heure)</label><input name="duree" placeholder="Ex : 14h00, salle des fêtes — accès par le parking" value=""></div>
+        <div><label>Retrait prévu</label><input name="start_t" placeholder="Ex : lendemain 10h00"></div>
+        <div><label>&nbsp;</label><div></div></div>
       </div>
       <div class="row">
         <div><label>Acompte (%)</label><input name="acompte_pct" type="number" min="0" max="100" value="20"></div>
@@ -2634,13 +2635,12 @@ async function adminEvent(id, q) {
   <div class="tabpanel" data-panel="prep" hidden>
   <div class="card">
     <h3>Préparer le événement</h3>
-    <p class="muted" style="margin-top:0">Tes notes de préparation — visibles uniquement par toi, jamais par les clients. Les horaires à confirmer selon la prestation choisie, le nombre d'invités, qui contacter sur place.</p>
+    <p class="muted" style="margin-top:0">Tes notes de préparation — visibles uniquement par toi, jamais par les clients. Accès au lieu, créneau d'installation, qui vous accueillera sur place.</p>
     <form method="post" action="/admin/event/${id}/prep">
-      <label>Horaires de la journée (selon la prestation)</label>
-      <textarea name="horaires" rows="5" placeholder="13h30 préparatifs mariée (chambre nord)&#10;15h00 préparatifs marié&#10;16h30 cérémonie laïque&#10;18h30 cocktail — fin 23h30 soirée">${esc(prep.horaires || "")}</textarea>
+      <label>Logistique du jour J</label>
+      <textarea name="horaires" rows="5" placeholder="14h00 arrivée, montage 30 min (allège côté parking)&#10;15h00 borne opérationnelle&#10;23h30 démontage et retrait">${esc(prep.horaires || "")}</textarea>
       <div class="row">
-        <div><label>Nombre d'invités</label><input name="invites" type="number" min="0" max="2000" value="${esc(String(prep.invites || ""))}" placeholder="120"></div>
-        <div><label>Personne à contacter sur place</label><input name="contact" value="${esc(prep.contact || "")}" placeholder="Témoine — Sophie"></div>
+        <div><label>Personne à contacter sur place</label><input name="contact" value="${esc(prep.contact || "")}" placeholder="Responsable de salle — Sophie"></div>
         <div><label>Téléphone du contact</label><input name="contact_tel" value="${esc(prep.contact_tel || "")}" placeholder="06 xx xx xx xx"></div>
       </div>
       <label>Autres précisions (accès, parking, réunion, repas fournisseurs…)</label>
@@ -3029,7 +3029,70 @@ export default {
         const key = await archiveSignedDoc("q", q2, docQuotePage(q2, false));
         if (key) await DB.prepare(`UPDATE quotes SET signed_key=? WHERE id=?`).bind(key, q.id).run();
         await ensureContractForQuote(q2);
-        return html(layout("Devis signé", `<div class="wrap" style="padding:3rem"><div class="card center" style="max-width:560px;margin:0 auto"><h2>Devis signé ✓</h2><p>Merci ! Vos loueurs sont prévenus instantanément et réservent la date. La copie signée est rangée dans votre dossier, dans votre espace client.</p><p class="muted">Votre <b>contrat</b> vient d'être créé automatiquement : retrouvez-le dans l'onglet « Vos documents » de votre espace pour le consulter et le signer à votre tour.</p><p><a class="btn" href="/espace">Voir mon espace</a> <a class="btn ghost" href="/">Retour au portail</a></p></div></div>`));
+        const SETP = {}; (await DB.prepare(`SELECT k, v FROM settings`).all()).results.forEach(r => { SETP[r.k] = r.v; });
+        const acPay = Math.round((q.total || 0) * 0.2);
+        const payBlock = (SETP.stripe && !(+q.paid_amount > 0)) ? `<p style="margin:1.1rem 0 0"><a class="btn" style="background:#0d0d0f;color:#e9c96b;border:0" href="/payer/${esc(q.token)}">Payer l'acompte de ${money(acPay)} par carte bancaire</a><br><span class="muted" style="font-size:.8rem">Paiement sécurisé — Visa, Mastercard, American Express.</span></p>` : "";
+        return html(layout("Devis signé", `<div class="wrap" style="padding:3rem"><div class="card center" style="max-width:560px;margin:0 auto"><h2>Devis signé ✓</h2><p>Merci ! Vos loueurs sont prévenus instantanément et réservent la date. La copie signée est rangée dans votre dossier, dans votre espace client.</p><p class="muted">Votre <b>contrat</b> vient d'être créé automatiquement : retrouvez-le dans l'onglet « Vos documents » de votre espace pour le consulter et le signer à votre tour.</p>${payBlock}<p><a class="btn" href="/espace">Voir mon espace</a> <a class="btn ghost" href="/">Retour au portail</a></p></div></div>`));
+      }
+      /* ---------- Paiement acompte (Stripe) + coordonnees de virement ---------- */
+      const getSetting = async (k, def) => { const r = await DB.prepare(`SELECT v FROM settings WHERE k=?`).bind(k).first(); return (r && r.v) || def || ""; };
+      m = path.match(/^\/payer\/([A-Za-z0-9_-]{6,40})$/);
+      if (m && !isPost) {
+        const q = await DB.prepare(`SELECT * FROM quotes WHERE token=?`).bind(m[1]).first();
+        if (!q) return redirect("/");
+        if (!q.signed_at) return redirect(`/signq/${q.token}`);
+        if (+q.paid_amount > 0) return html(layout("Acompte réglé", `<div class="wrap" style="padding:3rem"><div class="card center" style="max-width:540px;margin:0 auto"><h2>Acompte déjà réglé ✓</h2><p class="muted">Merci ! Tout est en règle pour votre événement.</p><p><a class="btn" href="/espace">Voir mon espace</a></p></div></div>`));
+        const ac = Math.round((q.total || 0) * 0.2);
+        const SK = await getSetting("stripe", "");
+        const ref = `DEV-${(q.created || "").slice(0, 4)}-${String(q.id).padStart(3, "0")}`;
+        const ribTxt = await getSetting("rib", "");
+        const ibanForm = ribTxt ? `<div style="margin:1rem 0 0;background:#eef3fa;border:1px solid var(--blue);border-radius:10px;padding:.9rem 1rem;text-align:left"><b>Par virement</b><pre id="ribtxt" style="white-space:pre-wrap;font-family:inherit;font-size:.85rem;margin:.5rem 0">${esc(ribTxt)}</pre><button class="btn small ghost" onclick="navigator.clipboard.writeText(document.getElementById('ribtxt').textContent);toast('Coordonnées copiées')">Copier les coordonnées</button></div>` : `<form method="post" action="/acompte-iban/${esc(q.token)}" style="margin:1rem 0 0"><button class="btn ghost" type="submit">Demander les coordonnées pour un virement</button></form>`;
+        if (!SK || !(SK.startsWith("sk_") || SK.startsWith("rk_"))) return html(layout("Paiement", `<div class="wrap" style="padding:3rem"><div class="card center" style="max-width:560px;margin:0 auto"><h2>Payer l'acompte (${money(ac)})</h2><p class="muted">Le paiement par carte sera activé sous peu par vos loueurs. En attendant, un virement fonctionne très bien :</p>${ibanForm}</div></div>`));
+        const params = new URLSearchParams();
+        params.set("mode", "payment");
+        params.set("line_items[0][quantity]", "1");
+        params.set("line_items[0][price_data][currency]", "eur");
+        params.set("line_items[0][price_data][unit_amount]", String(Math.round(ac * 100)));
+        params.set("line_items[0][price_data][product_data][name]", "Acompte 20 % — devis " + ref + " La Box à Souvenirs");
+        params.set("success_url", ORIGIN + "/paiement-ok/" + q.token + "?checkout_session={CHECKOUT_SESSION_ID}");
+        params.set("cancel_url", ORIGIN + "/payer/" + q.token + "?annule=1");
+        if (q.client_email) params.set("customer_email", q.client_email);
+        params.set("metadata[quote_id]", String(q.id));
+        try {
+          const resp = await fetch("https://api.stripe.com/v1/checkout/sessions", { method: "POST", headers: { Authorization: "Bearer " + SK, "Content-Type": "application/x-www-form-urlencoded" }, body: params.toString() });
+          const js = await resp.json();
+          if (resp.ok && js.url) return redirect(js.url);
+        } catch (e) { }
+        return html(layout("Paiement", `<div class="wrap" style="padding:3rem"><div class="card center" style="max-width:560px;margin:0 auto"><h2>Le paiement en ligne n'a pas répondu</h2><p class="muted">Pas de panique — réessayez dans un instant, ou demandez les coordonnées pour un virement :</p>${ibanForm}<p><a class="btn ghost" href="/payer/${esc(q.token)}">Réessayer le paiement par carte</a></p></div></div>`));
+      }
+      m = path.match(/^\/paiement-ok\/([A-Za-z0-9_-]{6,40})$/);
+      if (m && !isPost) {
+        const q = await DB.prepare(`SELECT * FROM quotes WHERE token=?`).bind(m[1]).first();
+        if (!q) return redirect("/");
+        const SK = await getSetting("stripe", "");
+        const sid = url.searchParams.get("checkout_session") || "";
+        let paid = false, montant = 0;
+        if (sid && SK) { try { const r = await fetch("https://api.stripe.com/v1/checkout/sessions/" + encodeURIComponent(sid), { headers: { Authorization: "Bearer " + SK } }); const j = await r.json(); if (j && j.payment_status === "paid") { paid = true; montant = (j.amount_total || 0) / 100; } } catch (e) { } }
+        if (paid && !(+q.paid_amount > 0)) {
+          await DB.prepare(`UPDATE quotes SET paid_amount=?, paid_at=datetime('now') WHERE id=?`).bind(montant, q.id).run();
+          await setStep(DB, q.event_id, "acompte", 1);
+          try {
+            if (q.client_email) await envoyerMail({ to: q.client_email, subject: "Acompte bien reçu — merci !", text: "Bonjour " + (q.client_name || "") + ",\n\nNous avons bien reçu votre acompte de " + montant.toFixed(2).replace(".", ",") + " €. Votre date est définitivement réservée. Tout le détail reste dans votre espace.\n\nÀ très vite,\nPaul & Etienne — La Box à Souvenirs" });
+            await envoyerMail({ to: String(ENV.ADMIN_EMAIL || "laboxasouvenirs@gmail.com"), subject: "Acompte payé par carte — " + (q.client_name || q.id), text: "Paiement Stripe de " + montant.toFixed(2) + " € — devis " + q.id + " (" + (q.client_name || "") + ")" });
+          } catch (e) { }
+        }
+        return html(layout("Paiement", `<div class="wrap" style="padding:3rem"><div class="card center" style="max-width:560px;margin:0 auto">${paid ? `<h2>Paiement confirmé ✓</h2><p>Votre acompte est bien reçu : votre date est définitivement réservée. Une confirmation part dans votre boîte e-mail.</p>` : `<h2>Retour de paiement</h2><p class="muted">${url.searchParams.get("annule") ? "Le paiement a été annulé — vous pouvez recommencer quand vous voulez." : "Paiement en cours de confirmation par votre banque."}</p><p><a class="btn" href="/payer/${esc(q.token)}">Recommencer le paiement</a></p>`}<p style="margin-top:1rem"><a class="btn ghost" href="/espace">Voir mon espace</a></p></div></div>`));
+      }
+      m = path.match(/^\/acompte-iban\/([A-Za-z0-9_-]{6,40})$/);
+      if (m && isPost) {
+        const q = await DB.prepare(`SELECT * FROM quotes WHERE token=?`).bind(m[1]).first();
+        if (!q) return redirect("/");
+        const rib = await getSetting("rib", "");
+        try {
+          if (rib && q.client_email) await envoyerMail({ to: q.client_email, subject: "Nos coordonnées bancaires pour le virement", text: "Bonjour " + (q.client_name || "") + ",\n\nVoici nos coordonnées pour régler l'acompte par virement :\n\n" + rib + "\n\nMerci d'indiquer votre nom en référence. Nous confirmons la réception sous 48 h environ.\n\nPaul & Etienne — La Box à Souvenirs" });
+          await envoyerMail({ to: String(ENV.ADMIN_EMAIL || "laboxasouvenirs@gmail.com"), subject: (rib ? "IBAN envoyé — " : "Demande d'IBAN — ") + (q.client_name || q.id), text: (rib ? "Coordonnées envoyées automatiquement à " + q.client_email : "Le client demande vos coordonnées bancaires mais aucun IBAN n'est enregistré dans Console → Paiements.") + "\nDevis #" + q.id });
+        } catch (e) { }
+        return html(layout("Coordonnées", `<div class="wrap" style="padding:3rem"><div class="card center" style="max-width:540px;margin:0 auto"><h2>${rib ? "C'est envoyé !" : "Demande transmise"}</h2><p class="muted">${rib ? "Les coordonnées bancaires partent dans votre boîte e-mail (vérifiez les indésirables)." : "Vos loueurs vont vous transmettre leurs coordonnées bancaires très vite."}</p><p><a class="btn ghost" href="/payer/${esc(q.token)}">Retour au paiement</a></p></div></div>`));
       }
       m = path.match(/^\/archive\/(q|c)\/(\d+)$/);
       if (m) {
@@ -3227,6 +3290,27 @@ export default {
         if (path === "/admin" || path === "/admin/") return new Response(await adminHome(), { headers: { "Content-Type": "text/html; charset=utf-8" } });
         m = path.match(/^\/admin\/ca(?:\/(\d{4}))?$/);
         if (m) return new Response(await adminCA(m[1]), { headers: { "Content-Type": "text/html; charset=utf-8" } });
+        if (path === "/admin/settings") {
+          if (isPost) {
+            const fs2 = await formFields();
+            await DB.prepare(`INSERT INTO settings (k, v) VALUES ('rib', ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`).bind(String(fs2.rib || "").slice(0, 2000)).run();
+            const skNew = String(fs2.stripe_secret || "").trim();
+            if (skNew) await DB.prepare(`INSERT INTO settings (k, v) VALUES ('stripe', ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`).bind(skNew.slice(0, 120)).run();
+            return redirect("/admin/settings?ok=1");
+          }
+          const SET0 = {}; (await DB.prepare(`SELECT k, v FROM settings`).all()).results.forEach(r => { SET0[r.k] = r.v; });
+          const nbPay = (await DB.prepare(`SELECT COUNT(*) n, COALESCE(SUM(paid_amount),0) t FROM quotes WHERE paid_amount > 0`).first()) || { n: 0, t: 0 };
+          return html(layout("Paiements", `<div class="wrap" style="padding:1.6rem 1rem;max-width:760px">
+<h2 style="margin-top:0">Moyens de paiement</h2>
+<p class="muted">Le bouton « Payer l'acompte par carte » s'affiche au client dès qu'il signe son devis. ${SET0.stripe ? '<b style="color:#1e7d43">Paiement par carte ACTIF</b>.' : 'Le paiement par carte reste éteint tant que la clé Stripe manque : le client voit alors le virement.'}</p>
+<p class="muted" style="margin-top:0">Déjà encaissés par carte : <b>${nbPay.n} paiement(s)</b> pour <b>${(Math.round(+nbPay.t * 100) / 100).toLocaleString("fr-FR")} €</b>.</p>
+<form method="post" class="card"><label>Coordonnées de virement (IBAN + titulaire, telles qu'affichées aux clients)</label>
+<textarea name="rib" rows="5" placeholder="IBAN : FR76 ....&#10;Titulaire : EARL Antoine Paul">${esc(SET0.rib || "")}</textarea>
+<label style="margin-top:.9rem">Clé secrète Stripe (sk_live_... ou sk_test_...)</label>
+<input name="stripe_secret" type="password" value="" placeholder="${SET0.stripe ? "••••• deja enregistree — coller une nouvelle pour remplacer" : "sk_live_..."}"/>
+<p class="muted" style="font-size:.82rem">Stripe : tableau de bord → Développeurs → Clés d'API → Clé secrète. La même clé que pa-creation fonctionne pour les deux sites.</p>
+<p style="margin:1rem 0 0"><button class="btn">Enregistrer</button></p></form></div>`, { nav: ADMIN_NAV, logout: true }));
+        }
         if (path === "/admin/contacts") return new Response(await adminContacts(), { headers: { "Content-Type": "text/html; charset=utf-8" } });
         if (path === "/admin/reseaux") return html(await adminReseaux(url));
         if (path === "/admin/reseaux/nouveau") {
