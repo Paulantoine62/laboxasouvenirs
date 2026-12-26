@@ -1,0 +1,67 @@
+FICHE ÉTABLISSEMENT LA BOX À SOUVENIRS — textes prêts à coller
+================================================================
+
+CATEGORIES
+  Principale : Service de location de photomatons (ou à défaut :
+              "Location de matériel pour événements")
+  Secondaires : photobooth / animation d'événement (si proposées)
+
+DESCRIPTIF (750 caractères max — Google l'adore quand il est concret)
+--------------------------------------------------------------------
+Location de borne photo en bois véritable pour mariages, anniversaires,
+séminaires, arbres de Noël et fêtes de village, à Saint-Omer et dans tout
+le Pas-de-Calais et le Nord : Calais, Boulogne-sur-Mer, Dunkerque,
+Hazebrouck, Lille, Lens, Béthune, Arras. Impressions instantanées, cadre
+personnalisé à vos couleurs, galerie en ligne pour tous les invités,
+installation et retrait assurés. Deux formules tout compris : 250 €
+(200 tirages) ou 400 € (400 tirages, déplacement offert jusqu'à 60 km).
+Devis gratuit sous 24 h. English spoken.
+
+ZONE DE SERVICE (à saisir dans "Zones desservies")
+--------------------------------------------------
+Saint-Omer, Calais, Boulogne-sur-Mer, Dunkerque, Hazebrouck, Ardres,
+Aire-sur-la-Lys, Lumbres, Lille, Lens, Béthune, Arras
+(+ cocher "Masquer l'adresse" si la fiche est à votre domicile :
+ une fiche sans adresse visible, juste la zone, ça marche très bien
+ pour une activité de location)
+
+SERVICES (un par un dans la section Services)
+----------------------------------------------
+- Location borne photo mariage — 200 ou 400 impressions instantanées,
+  cadre personnalisé, galerie en ligne incluse.
+- Location borne photo événement d'entreprise — séminaires, arbres de
+  Noël, inaugurations, salons ; visuel au logo de l'entreprise,
+  facture avec TVA.
+- Location borne photo anniversaire et fête familiale
+- Animation photobooth fête de village et comité des fêtes
+
+HORAIRES
+--------
+Mise en place possible en journée et en soirée, 7j/7. Sur la fiche :
+Lun-Sam 9h-20h, Dimanche sur rendez-vous (ou "Sur rendez-vous" partout).
+
+TELEPHONE / SITE
+----------------
+Téléphone : +33 6 72 51 52 68 (identique au site)
+Site web :  https://www.laboxasouvenirs.fr/
+Lien RDV/devis (le champ existe) :
+            https://www.laboxasouvenirs.fr/contact.html
+
+PHOTOS (ce dossier, dans cet ordre)
+-----------------------------------
+00-logo.png → logo
+01 → ambiance (photo de couverture de la fiche)
+02 à 09 → ajouter une partie "Événements"
+Astuce : renommer une photo par mois ou en ajouter après chaque
+événement = signal d'activité très bien vu par Google.
+
+PUBLICATIONS (1 fois par mois, 2 minutes)
+-----------------------------------------
+La fiche accepte des "actualités" : reprendre les articles du blog
+(conseils prix, arbre de Noël entreprise...) avec une photo.
+
+AVIS — le nerf de la guerre
+---------------------------
+Une fois la fiche validée : menu "Obtenir plus d'avis" → copier le
+lien court (g.page/...) et l'envoyer à Paul pour qu'on le mette sur
+le site, dans les e-mails de confirmation et la console.
