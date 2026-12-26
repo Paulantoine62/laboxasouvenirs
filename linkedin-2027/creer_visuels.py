@@ -111,10 +111,10 @@ def couverture_entreprise(lang="fr"):
     d = ImageDraw.Draw(img)
     if lang == "fr":
         accroche = "La borne photo de tous vos événements d'entreprise"
-        liste = "SÉMINAIRES · ARBRES DE NOËL · CSE · INAUGURATIONS"
+        liste = "SÉMINAIRES · CSE · INAUGURATIONS"
     else:
         accroche = "The photo booth for all your corporate events"
-        liste = "SEMINARS · HOLIDAY PARTIES · OPENINGS · LAUNCHES"
+        liste = "SEMINARS · CSE · OPENINGS · LAUNCHES"
     x0, x1 = 292, W - 60
     f_a = ImageFont.truetype(F("georgiab.ttf"), 40)
     while d.textlength(accroche, font=f_a) > x1 - x0:
