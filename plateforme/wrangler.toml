@@ -12,7 +12,7 @@ routes = [
 ]
 
 [vars]
-ADMIN_EMAIL = "laboxasouvenirs@gmail.com"
+ADMIN_EMAIL = "contact@laboxasouvenirs.fr"
 
 # --- Secrets (jamais dans ce fichier) ---
 #   wrangler secret put SESSION_SECRET

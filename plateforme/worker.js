@@ -873,7 +873,7 @@ function docContractPage(c, signedView, isAdmin) {
 <div class="ct">
   <div class="band">CONTRAT DE LOCATION DE BORNE PHOTO</div>
   <div class="parties">
-    <p><b>Entre La Box à Souvenirs</b> — EARL Antoine Paul<br>SARL au capital de 5 000 € — gérants : Paul Antoine &amp; Etienne Boulloze<br>Ci-dessous désigné « le Loueur »<br>22 rue de Westrecques, 62500 Lebinghe · SIRET 949 787 618 00014 · RCUS Arras 444 031 000<br>Tél. 06.25.19.60.03 · laboxasouvenirs@gmail.com</p>
+    <p><b>Entre La Box à Souvenirs</b> — EARL Antoine Paul<br>SARL au capital de 5 000 € — gérants : Paul Antoine &amp; Etienne Boulloze<br>Ci-dessous désigné « le Loueur »<br>22 rue de Westrecques, 62500 Lebinghe · SIRET 949 787 618 00014 · RCUS Arras 444 031 000<br>Tél. 06.25.19.60.03 · contact@laboxasouvenirs.fr</p>
     <p style="margin-top:.6rem"><b>Et ${f(c.client_name, "Mme & Mr X")}</b><br>Ci-dessous désigné « le Locataire »<br>Demeurant : ${f(c.address)} · Port : ${f(c.phone)}</p>
     <p style="margin-top:.8rem;text-transform:uppercase;letter-spacing:.05em">Il a été expressément convenu et accepté ce qui suit :</p>
   </div>
@@ -943,7 +943,7 @@ function loginPage(msg) {
     <input id="code" name="code" required style="text-transform:uppercase;letter-spacing:.25em;font-weight:700" maxlength="12">
     <p style="margin-top:1rem"><button class="btn" type="submit">Accéder aux photos</button></p>
   </form>
-  <p class="muted" style="margin-top:1rem">Besoin d'aide ? <a href="mailto:laboxasouvenirs@gmail.com">laboxasouvenirs@gmail.com</a></p>
+  <p class="muted" style="margin-top:1rem">Besoin d'aide ? <a href="mailto:contact@laboxasouvenirs.fr">contact@laboxasouvenirs.fr</a></p>
   <p class="muted" style="font-size:.8rem;margin:.6rem 0 0">Échanges chiffrés (SSL) · mots de passe hachés · photos stockées en Union européenne · <a href="/legal">mentions &amp; confidentialité</a></p>
 </div></section>
 <script>function tab(n){document.getElementById('f1').style.display=n===1?'':'none';document.getElementById('f2').style.display=n===2?'':'none';document.getElementById('tb1').classList.toggle('on',n===1);document.getElementById('tb2').classList.toggle('on',n===2)}</script>`);
@@ -955,7 +955,7 @@ function legalPage() {
   <div class="card">
     <h3>Mentions légales</h3>
     <p><b>La Box à Souvenirs</b> — entreprise individuelle de photographie, Paul Antoine, Saint-Omer (62), France.<br>
-    E-mail : <a href="mailto:laboxasouvenirs@gmail.com">laboxasouvenirs@gmail.com</a> · Tél / WhatsApp : 06 72 51 52 68 · SIRET : 949 787 618 00014.</p>
+    E-mail : <a href="mailto:contact@laboxasouvenirs.fr">contact@laboxasouvenirs.fr</a> · Tél / WhatsApp : 06 72 51 52 68 · SIRET : 949 787 618 00014.</p>
     <p>Hébergement de cette galerie : Cloudflare Inc. — exécution et stockage sur centres de données de l'<b>Union européenne</b>. Site vitrine : GitHub Pages.</p>
     <p>Photographies : © La Box à Souvenirs — toute reproduction ou diffusion sans accord écrit est interdite (Code de la propriété intellectuelle). Les fichiers livrés sont cédés pour usage privé uniquement.</p>
   </div>
@@ -968,7 +968,7 @@ function legalPage() {
       <li><b>Sécurité</b> : chiffrement SSL/TLS sur toutes les pages, accès protégé par identifiant ou code, serveurs européens.</li>
       <li><b>Durée</b> : galerie et photos supprimées après livraison et clôture de la prestation (sur simple demande également).</li>
     </ul>
-    <p>Vos droits (accès, rectification, effacement, opposition) : écrivez à <a href="mailto:laboxasouvenirs@gmail.com">laboxasouvenirs@gmail.com</a> — réponse sous 30 jours. Réclamation possible auprès de la CNIL (cnil.fr).</p>
+    <p>Vos droits (accès, rectification, effacement, opposition) : écrivez à <a href="mailto:contact@laboxasouvenirs.fr">contact@laboxasouvenirs.fr</a> — réponse sous 30 jours. Réclamation possible auprès de la CNIL (cnil.fr).</p>
   </div>
   <p><a href="/">← Retour à la connexion</a></p>
 </div>`, { who: "Informations légales" });
@@ -2846,7 +2846,7 @@ export default {
               "",
               "A traiter ici : https://galerie.laboxasouvenirs.fr/admin/demandes (demande #" + (ins.meta && ins.meta.last_row_id ? ins.meta.last_row_id : "?") + ")",
             ].join("\n");
-            await envoyerMail({ to: "laboxasouvenirs@gmail.com", subject: "Nouvelle demande de devis — " + nom, text: lignes, replyTo: String(f.email || "").trim() || undefined });
+            await envoyerMail({ to: String((ENV && ENV.ADMIN_EMAIL) || "laboxasouvenirs@gmail.com"), subject: "Nouvelle demande de devis — " + nom, text: lignes, replyTo: String(f.email || "").trim() || undefined });
           }
         } catch { /* l'email ne doit jamais faire echouer l'enregistrement */ }
         return new Response(JSON.stringify({ ok: true }), { headers: CORSH });
@@ -3377,7 +3377,7 @@ m = path.match(/^\/admin\/mailing\/(\d+)$/);
           try {
             const E = ENV && ENV.EMAIL;
             if (!E) return new Response("binding EMAIL absent — renvoyer le deploiment", { status: 500 });
-            await E.send({ to: "laboxasouvenirs@gmail.com", from: "contact@laboxasouvenirs.fr", subject: "Test alerte La Box à Souvenirs", text: "Ceci est un mail de test de l'application galerie." });
+            await E.send({ to: String((ENV && ENV.ADMIN_EMAIL) || "laboxasouvenirs@gmail.com"), from: "contact@laboxasouvenirs.fr", subject: "Test alerte La Box à Souvenirs", text: "Ceci est un mail de test de l'application galerie." });
             return new Response("OK — mail envoye");
           } catch (e) {
             return new Response("ERREUR: " + (e && (e.message || String(e))), { status: 500 });
