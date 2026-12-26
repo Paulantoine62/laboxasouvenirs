@@ -341,7 +341,7 @@ function initialsOf(u) {
 }
 function layout(title, body, opts = {}) {
   const av = opts.avatar || (opts.nav === ADMIN_NAV ? `<span class="avatar avatar--logo" title="La Box à Souvenirs"><img src="${SITE_HOME}assets/img/logo-box.png" alt=""></span>` : "");
-  const logoutHtml = opts.logout ? `<form method="post" action="/logout" style="margin:0"><button class="btn ghost small" formmethod="post">Déconnexion</button></form>` : "";
+  const logoutHtml = opts.logout ? `<form method="post" action="/logout" style="margin:0"><button class="btn ghost small" formmethod="post">Quitter</button></form>` : "";
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>La Box à Souvenirs — ${esc(title)}</title>
 <meta property="og:site_name" content="La Box à Souvenirs">
@@ -366,7 +366,7 @@ header.top .headright .btn.small{padding:.4rem .62rem;font-size:.76rem;white-spa
 .mnav-toggle{display:none;background:none;border:0;padding:.55rem .4rem;cursor:pointer;flex:0 0 auto}
 .mnav-toggle span{display:block;width:24px;height:2.5px;background:var(--ink);margin:4.5px 0;border-radius:2px}
 .mnav-drop{display:none}
-@media (max-width:980px){
+@media (max-width:1180px){
   .mnav-toggle{display:block}
   .headright .mn{display:none}
   .mnav-drop{position:absolute;top:100%;left:0;right:0;background:rgba(250,246,240,.98);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);box-shadow:var(--sh);padding:.7rem 1rem 1rem;flex-direction:column;gap:.55rem;align-items:stretch;z-index:25}
@@ -374,7 +374,8 @@ header.top .headright .btn.small{padding:.4rem .62rem;font-size:.76rem;white-spa
   .mnav-drop .btn{display:block;text-align:center;width:100%}
   .mnav-drop form{margin:0}
 }
-.mn{display:flex;align-items:center;gap:.45rem;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:min(74vw,calc(100vw - 360px))}
+.mn{display:flex;align-items:center;gap:.45rem;flex-wrap:nowrap;scrollbar-width:none;max-width:min(74vw,calc(100vw - 360px))}
+@media (max-width:1760px){header.top .brand-sub{display:none}.mn{gap:.34rem}header.top .headright{gap:.45rem}header.top .headright .btn.small{padding:.36rem .56rem;font-size:.74rem}.brand-sub{display:none}}
 .mn::-webkit-scrollbar{display:none}
 .mn .btn.small{white-space:nowrap;padding:.42rem .74rem}
 .mn a.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
@@ -1870,7 +1871,7 @@ document.getElementById('copier').addEventListener('click', function(){
 }
 
 /* ================= Devis & Factures (admin) ================= */
-const ADMIN_NAV = `<a class="btn ghost small" href="/admin">Événements</a> <a class="btn ghost small" href="/admin/ca">Chiffre d'affaires</a> <a class="btn ghost small" href="/admin/contacts">Contacts</a> <a class="btn ghost small" href="/admin/demandes">Demandes</a> <a class="btn ghost small" href="/admin/devis">Devis</a> <a class="btn ghost small" href="/admin/factures">Factures</a> <a class="btn ghost small" href="/admin/users">Utilisateurs</a> <a class="btn ghost small" href="/admin/reseaux">Réseaux</a> <a class="btn ghost small" href="/admin/rouleaux">Rouleaux</a> <a class="btn ghost small" href="/admin/mailing">Mailing</a> <a class="btn ghost small" href="/admin/site">Site</a> <a class="btn ghost small" href="/admin/account">Mon compte</a>`;
+const ADMIN_NAV = `<a class="btn ghost small" href="/admin">Événements</a> <a class="btn ghost small" href="/admin/ca">CA</a> <a class="btn ghost small" href="/admin/contacts">Contacts</a> <a class="btn ghost small" href="/admin/demandes">Demandes</a> <a class="btn ghost small" href="/admin/devis">Devis</a> <a class="btn ghost small" href="/admin/factures">Factures</a> <a class="btn ghost small" href="/admin/users">Équipes</a> <a class="btn ghost small" href="/admin/reseaux">Réseaux</a> <a class="btn ghost small" href="/admin/rouleaux">Rouleaux</a> <a class="btn ghost small" href="/admin/mailing">Mailing</a> <a class="btn ghost small" href="/admin/site">Site</a> <a class="btn ghost small" href="/admin/account">Mon compte</a>`;
 
 function quoteRef(x) { return `DEV-${(x.created || "").slice(0, 4)}-${String(x.id).padStart(3, "0")}`; }
 function conRow(x) {
