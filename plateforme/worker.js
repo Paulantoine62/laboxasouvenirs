@@ -375,7 +375,7 @@ header.top .headright .btn.small{padding:.4rem .62rem;font-size:.76rem;white-spa
   .mnav-drop form{margin:0}
 }
 .mn{display:flex;align-items:center;gap:.45rem;flex-wrap:nowrap;scrollbar-width:none;max-width:min(74vw,calc(100vw - 360px))}
-@media (max-width:1760px){header.top .brand-sub{display:none}.mn{gap:.34rem}header.top .headright{gap:.45rem}header.top .headright .btn.small{padding:.36rem .56rem;font-size:.74rem}.brand-sub{display:none}}
+@media (max-width:1920px){header.top .brand-sub{display:none}.brand-sub{display:none}.mn{gap:.32rem;max-width:none}header.top .headright{gap:.4rem}header.top .headright .btn.small{padding:.34rem .52rem;font-size:.72rem}}
 .mn::-webkit-scrollbar{display:none}
 .mn .btn.small{white-space:nowrap;padding:.42rem .74rem}
 .mn a.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
