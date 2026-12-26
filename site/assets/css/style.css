@@ -662,3 +662,7 @@ h2 { font-size: clamp(1.7rem, 3.4vw, 2.5rem); line-height: 1.18; }
 .article-body h2 { margin-top: 2.2rem; }
 .article-body .post-lead { font-size: 1.15rem; color: #6d5c53; }
 .article-body img.article-img { width: 100%; height: auto; border-radius: 14px; margin: 1.4rem 0; }
+
+/* Entete elargi : le menu complet (5 liens + 2 boutons) doit tenir dans la ligne
+   sinon les liens debordent sous le logo — le corps du site reste a 1160px */
+.site-header .container { max-width: 1460px; }
