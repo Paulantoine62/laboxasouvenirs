@@ -654,3 +654,17 @@ h2 { font-size: clamp(1.7rem, 3.4vw, 2.5rem); line-height: 1.18; }
 .site-header__inner .brand { margin-right: 2.6rem; }
 .site-header__inner { gap: 2.2rem; }
 @media (max-width: 700px) { .site-header__inner .brand { margin-right: 1rem; } .site-header__inner { gap: 1rem; } }
+
+/* --- Blog / conseils --- */
+.post-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(280px,1fr)); gap: 1.6rem; margin-top: 2rem; }
+.post-card { display: block; background: #fff; border: 1px solid rgba(62,39,35,.08); border-radius: 16px; overflow: hidden; text-decoration: none; color: inherit; transition: transform .2s ease, box-shadow .2s ease; }
+.post-card:hover { transform: translateY(-4px); box-shadow: 0 14px 34px rgba(62,39,35,.14); }
+.post-card img { width: 100%; height: 190px; object-fit: cover; display: block; }
+.post-card .post-body { padding: 1.1rem 1.3rem 1.4rem; }
+.post-card h3 { margin: .3rem 0 .5rem; font-size: 1.15rem; color: #3e2723; }
+.post-card p { margin: 0; font-size: .95rem; color: #6d5c53; line-height: 1.55; }
+.post-meta { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: #b08d57; }
+.article-body { max-width: 46rem; margin: 0 auto; }
+.article-body h2 { margin-top: 2.2rem; }
+.article-body .post-lead { font-size: 1.15rem; color: #6d5c53; }
+.article-body img.article-img { width: 100%; height: auto; border-radius: 14px; margin: 1.4rem 0; }
