@@ -182,6 +182,31 @@ function expressItems(f) {
   return items;
 }
 function remiseFrom(f) { return Math.min(90, Math.max(0, +f.remise || 0)); }
+
+/* Envoi d'e-mail : Brevo si la cle existe, sinon passerelle Cloudflare Email. */
+async function envoyerMail(o) {
+  const from = "contact@laboxasouvenirs.fr";
+  const cle = ENV && ENV.BREVO_API_KEY;
+  if (cle) {
+    const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "api-key": cle, "Content-Type": "application/json", "accept": "application/json" },
+      body: JSON.stringify({
+        sender: { name: "La Box à Souvenirs", email: from },
+        to: (Array.isArray(o.to) ? o.to : [o.to]).map(e => ({ email: e })),
+        replyTo: o.replyTo ? { email: o.replyTo } : undefined,
+        subject: o.subject,
+        textContent: o.html ? undefined : (o.text || ""),
+        htmlContent: o.html || undefined,
+      }),
+    });
+    if (!r.ok) throw new Error("brevo " + r.status);
+    return;
+  }
+  const MAIL = ENV && ENV.EMAIL;
+  if (!MAIL) throw new Error("aucune passerelle mail");
+  await MAIL.send(new Message({ from, to: o.to, subject: o.subject, body: o.text || o.html || "", headers: o.replyTo ? { "Reply-To": o.replyTo } : undefined }));
+}
 /* compte client créé par le photographe : le client choisit lui-même son mot de passe via un lien d'activation */
 async function inviteClient(email, name, eventId, email2, firstName, lastName) {
   const em = String(email || "").toLowerCase().trim();
@@ -550,7 +575,7 @@ if(best)best.classList.add('on');})();
 }
 
 /* ============ Portail : invité + client en grand, photographe en discret ============ */
-function portalPage(msg, pro) {
+function portalPage(msg) {
   return layout("Portail", `
 <section class="hero-login" style="min-height:88vh"><div class="wrap" style="position:relative;z-index:1;padding:3rem 1rem;display:flex;flex-direction:column;min-height:82vh">
   ${msg ? `<p class="center" style="margin:0 0 1rem"><span class="card" style="display:inline-block;padding:.6rem 1.2rem;color:#b3402e;font-weight:600">${esc(msg)}</span></p>` : ""}
@@ -567,16 +592,7 @@ function portalPage(msg, pro) {
       <p class="center" style="margin:.8rem 0 0;font-size:.86rem">Pas encore de compte ? <a href="/register">Créer mon accès</a></p>
     </div>
   </div>
-  <p class="center" style="margin-top:auto;padding-top:1.6rem;font-size:.72rem;color:#fff;opacity:.55">
-    <details style="display:inline-block;text-align:left"${pro ? " open" : ""}>
-      <summary style="cursor:pointer;font-size:.8rem;${pro ? "opacity:1;font-weight:700;font-size:.95rem" : "opacity:.8;font-size:.72rem"}">Espace gestionnaire — Paul &amp; Etienne</summary>
-      <form method="post" action="/login" style="margin-top:.7rem">
-        <input name="email" type="email" placeholder="e-mail" required style="width:min(220px,100%);padding:.35rem .6rem" autocomplete="username">
-        <input name="pass" type="password" placeholder="mot de passe" required style="width:min(220px,100%);padding:.35rem .6rem;margin-top:.4rem" autocomplete="current-password">
-        <button class="btn small" style="margin-top:.4rem">Connexion</button>
-      </form>
-    </details>
-  </p>
+  <p class="center" style="margin-top:auto;padding-top:1.6rem;font-size:.78rem;color:#fff;opacity:.6">Vous êtes Paul ou Étienne ? Connectez-vous avec votre e-mail et votre mot de passe, comme un client — vous arriverez directement dans votre tableau de bord.</p>
 </div></section>`, { nav: "" });
 }
 
@@ -2783,7 +2799,7 @@ export default {
         const token = await signToken(env, { u: u.id, r: u.role });
         return redirect(u.role === "admin" ? "/admin" : "/espace", cookieHeader(token));
       }
-      if (path === "/login" && !isPost) return html(portalPage(null, url.searchParams.get("pro") === "1"));
+      if (path === "/login" && !isPost) return html(portalPage(null));
       if (path === "/logout" && isPost) return redirect("/", cookieHeader("", 0));
       if (path === "/legal") return html(legalPage());
       if (path === "/guest" && isPost) {
@@ -2828,9 +2844,9 @@ export default {
               "Message :",
               dMsg || "(vide)",
               "",
-              "A traiter ici : https://galerie." + "pa" + "creation" + ".fr/admin/demandes (demande #" + (ins.meta && ins.meta.last_row_id ? ins.meta.last_row_id : "?") + ")",
+              "A traiter ici : https://galerie.laboxasouvenirs.fr/admin/demandes (demande #" + (ins.meta && ins.meta.last_row_id ? ins.meta.last_row_id : "?") + ")",
             ].join("\n");
-            await EMAIL.send({ to: "laboxasouvenirs@gmail.com", from: "contact@laboxasouvenirs.fr", subject: "Nouvelle demande de devis — " + nom, text: lignes });
+            await envoyerMail({ to: "laboxasouvenirs@gmail.com", subject: "Nouvelle demande de devis — " + nom, text: lignes, replyTo: String(f.email || "").trim() || undefined });
           }
         } catch { /* l'email ne doit jamais faire echouer l'enregistrement */ }
         return new Response(JSON.stringify({ ok: true }), { headers: CORSH });
@@ -3047,7 +3063,7 @@ export default {
 
       /* ---------- Galerie ---------- */
       if (path === "/") {
-        if (!s) return html(portalPage(null, url.searchParams.get("pro") === "1"));
+        if (!s) return html(portalPage(null));
         if (s.role === "admin") return redirect("/admin");
         if (s.role === "client") return redirect("/espace");
         return new Response(await galleryPage(s, "guest"), { headers: { "Content-Type": "text/html; charset=utf-8" } });
@@ -3268,12 +3284,10 @@ export default {
           const p = await DB.prepare(`SELECT * FROM campaigns WHERE id=?`).bind(+m[1]).first();
           if (p) {
             const emails = JSON.parse(p.emails || "[]");
-            const MAIL = ENV && ENV.EMAIL;
             let ok = 0, ko = 0;
             for (const to of emails) {
               try {
-                if (!MAIL) throw new Error("send_email indisponible");
-                await MAIL.send(new Message({ from: "contact@laboxasouvenirs.fr", to, subject: p.subject, body: p.body, headers: { "Reply-To": ENV.ADMIN_EMAIL } }));
+                await envoyerMail({ to, subject: p.subject, text: p.body, replyTo: ENV.ADMIN_EMAIL });
                 ok++;
               } catch (e) { ko++; }
             }
