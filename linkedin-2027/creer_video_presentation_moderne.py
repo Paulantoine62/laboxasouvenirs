@@ -236,10 +236,10 @@ def run(lang):
             (sc_photo_full(*T["photos"][0]), 2.0, "slide"),
             (sc_photo_full(*T["photos"][1]), 2.0, "slide"),
             (sc_photo_full(*T["photos"][2]), 2.0, "slide"),
-            (sc_stats(T["stats"]), 1.9, "fade"),
-            (sc_logos_dark(*T["logos"]), 2.5, "fade"),
+            (sc_stats(T["stats"]), 1.9, "slide"),
+            (sc_logos_dark(*T["logos"]), 2.5, "slide"),
             (sc_zone(*T["zone"]), 1.7, "slide"),
-            (sc_cta(T["cta"]), 2.3, "fade")]
+            (sc_cta(T["cta"]), 2.3, "slide")]
     total = sum(d for _, d, _ in segs)
     nimg = int(total * FPS)
     print("duree %.1f s · %d images" % (total, nimg), flush=True)
