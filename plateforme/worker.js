@@ -381,7 +381,7 @@ function layout(title, body, opts = {}) {
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55;font-size:15.5px}
 a{color:var(--acc2)}h1,h2,h3{font-family:Georgia,serif;margin:.2em 0 .5em}
 .wrap{max-width:1200px;margin:0 auto;padding:0 1rem}
-header.top{background:rgba(250,246,240,.95);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+header.top{background:#faf6f0;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
 header.top .wrap{display:flex;align-items:center;gap:1rem;min-height:60px;flex-wrap:nowrap}
 @media (max-width:640px){header.top .wrap{gap:.55rem}.headright{min-width:0}.headright .btn.small{padding:.4rem .65rem;font-size:.72rem}.brand img{width:30px;height:30px}}
 .brand{display:flex;gap:.6rem;align-items:center;font-family:Georgia,serif;font-weight:700;font-size:1.1rem;color:var(--ink);text-decoration:none;white-space:nowrap}
