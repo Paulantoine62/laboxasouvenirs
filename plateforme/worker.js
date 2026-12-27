@@ -275,6 +275,8 @@ async function ensureDb(env) {
   try { await env.DB.prepare(`CREATE TABLE IF NOT EXISTS favorites (id INTEGER PRIMARY KEY AUTOINCREMENT, event_id INTEGER NOT NULL, user_id INTEGER NOT NULL, photo_id INTEGER NOT NULL, created TEXT DEFAULT (datetime('now')), UNIQUE (user_id, photo_id))`).run(); } catch { }
   try { await env.DB.prepare(`CREATE TABLE IF NOT EXISTS photo_cats (id INTEGER PRIMARY KEY AUTOINCREMENT, event_id INTEGER NOT NULL, name TEXT NOT NULL, created TEXT DEFAULT (datetime('now')), UNIQUE (event_id, name))`).run(); } catch { }
   try { await env.DB.prepare(`ALTER TABLE site_photos ADD COLUMN album TEXT`).run(); } catch { }
+  try { await env.DB.prepare(`ALTER TABLE leads ADD COLUMN address TEXT`).run(); } catch { }
+  try { await env.DB.prepare(`ALTER TABLE leads ADD COLUMN siret TEXT`).run(); } catch { }
   try { await env.DB.prepare(`ALTER TABLE events ADD COLUMN acompte REAL DEFAULT 0`).run(); } catch { }
   try { await env.DB.prepare(`ALTER TABLE site_photos ADD COLUMN visible INTEGER DEFAULT 1`).run(); } catch { }
   try { await env.DB.prepare(`UPDATE site_photos SET album = replace(album, char(157), char(45)) WHERE album LIKE '%' || char(157) || '%'`).run(); } catch { }
@@ -802,6 +804,9 @@ function docCss() {
 .doc .legal{font-size:.75rem;color:var(--muted);margin-top:2rem;border-top:1px solid var(--line);padding-top:.8rem}
 /* contrat style maison */
 .ct{max-width:820px;margin:1.4rem auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:2.6rem 2.8rem;box-shadow:var(--sh);font-size:.9rem;line-height:1.6;color:#2b241d}
+.ct .cthead{display:flex;align-items:center;gap:.9rem;margin-bottom:1.1rem}
+.ct .cthead img{width:56px;height:56px;border-radius:50%;border:1px solid var(--line)}
+.ct .cthead b{font-family:Georgia,serif;font-size:1.05rem}
 .ct .band{position:relative;border-top:7px double var(--ink);border-bottom:7px double var(--ink);padding:.5rem 0;text-align:center;margin-bottom:1.6rem;letter-spacing:.55em;font-family:Georgia,serif;font-size:1.6rem;font-weight:700;text-indent:.55em;background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(35,28,22,.14) 9px 13px)}
 .ct .parties{margin-bottom:1.2rem}
 .ct h2{font-size:1rem;margin:1.3rem 0 .3rem;color:var(--ink);font-family:Georgia,serif}
@@ -816,8 +821,7 @@ function docCss() {
 </style>`;
 }
 function docHead(titre, ref, dateTxt) {
-  const d = "pa" + "creation";
-  return `${docCss()}<div class="doc"><div class="dochead"><img src="https://www.laboxasouvenirs.fr/assets/img/logo-box.png" alt=""><div><b>La Box à Souvenirs</b><br><span class="muted" style="font-size:.8rem">Location de borne photo · Saint-Omer (62)<br>SIRET 949 787 618 00014 · contact@${d}.fr · 06 72 51 52 68</span></div></div>
+  return `${docCss()}<div class="doc"><div class="dochead"><img src="https://www.laboxasouvenirs.fr/assets/img/logo-box.png" alt=""><div><b>La Box à Souvenirs</b><br><span class="muted" style="font-size:.8rem">Location de borne photo · Saint-Omer (62)<br>SIRET 949 787 618 00014 · contact@laboxasouvenirs.fr · 06 72 51 52 68</span></div></div>
 <h1>${titre} ${esc(ref)}</h1><p class="muted" style="margin-top:0">Émis le ${esc(dateTxt || "")}</p>`;
 }
 function docClientBlock(name, email, phone, evDate, venue, email2, phone2, address, siret) {
@@ -882,6 +886,7 @@ function docContractPage(c, signedView, isAdmin) {
   const urlSign = ORIGIN + "/sign/" + c.token;
   return layout("Contrat " + c.id, `${docCss()}
 <div class="ct">
+  <div class="cthead"><img src="https://www.laboxasouvenirs.fr/assets/img/logo-box.png" alt="Logo La Box à Souvenirs"><div><b>La Box à Souvenirs</b><br><span class="muted" style="font-size:.78rem">Location de borne photo · Saint-Omer (62) · SIRET 949 787 618 00014<br>contact@laboxasouvenirs.fr</span></div></div>
   <div class="band">CONTRAT DE LOCATION DE BORNE PHOTO</div>
   <div class="parties">
     <p><b>Entre La Box à Souvenirs</b> — EARL Antoine Paul<br>SARL au capital de 5 000 € — gérants : Paul Antoine &amp; Etienne Boulloze<br>Ci-dessous désigné « le Loueur »<br>22 rue de Westrecques, 62500 Lebinghe · SIRET 949 787 618 00014 · RCUS Arras 444 031 000<br>Tél. 06.25.19.60.03 · contact@laboxasouvenirs.fr</p>
@@ -2037,6 +2042,8 @@ async function adminQuoteForm(q, src) {
       prefill.client_phone = prefill.client_phone || ld.phone || "";
       prefill.event_date = prefill.event_date || ld.ev_date || "";
       prefill.venue = prefill.venue || ld.place || "";
+      prefill.address = prefill.address || ld.address || "";
+      prefill.siret = prefill.siret || ld.siret || "";
       if (!prefill.notes && ld.msg) prefill.notes = "Demande du site : " + ld.msg;
     }
   }
@@ -2060,8 +2067,8 @@ async function adminQuoteForm(q, src) {
         <div><label>Nom ou société *</label><input name="client_name" id="qnom" required value="${esc(prefill.client_name)}" placeholder="Sophie Dupont — ou raison sociale"></div>
       </div>
       <div class="row">
-        <div><label>SIRET (société — remplit le nom et l&#8217;adresse tout seul)</label><input name="siret" id="siret" inputmode="numeric" maxlength="14" value="${esc(src && src.siret || "")}" placeholder="14 chiffres"></div>
-        <div><label>Adresse de facturation</label><input name="address" id="qaddr" value="${esc(src && src.address || "")}" placeholder="N°, rue, code postal, ville — ou lieu de l&#8217;événement"></div>
+        <div><label>SIRET (société — remplit le nom et l&#8217;adresse tout seul)</label><input name="siret" id="siret" inputmode="numeric" maxlength="14" value="${esc((src && src.siret) || prefill.siret || "")}" placeholder="14 chiffres"></div>
+        <div><label>Adresse de facturation *</label><input name="address" id="qaddr" required value="${esc((src && src.address) || prefill.address || "")}" placeholder="N°, rue, code postal, ville — ou lieu de l&#8217;événement"></div>
       </div>
       <script>
       (function(){
@@ -2845,8 +2852,10 @@ export default {
         const dDate = String(f.date || "").slice(0, 10) || null;
         const dLieu = String(f.lieu || f.place || "").slice(0, 120) || null;
         const dMsg = String(f.message || f.msg || "").slice(0, 2000) || null;
-        const ins = await DB.prepare(`INSERT INTO leads (name, email, phone, ev_date, place, msg, ip) VALUES (?,?,?,?,?,?,?)`)
-          .bind(nom, /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail) ? mail : null, tel || null, dDate, dLieu, dMsg, ip).run();
+        const dAddr = String(f.address || "").trim().slice(0, 200) || null;
+        const dSiret = (String(f.siret || "").replace(/\D/g, "").length === 14 ? String(f.siret || "").replace(/\D/g, "") : null);
+        const ins = await DB.prepare(`INSERT INTO leads (name, email, phone, ev_date, place, msg, ip, address, siret) VALUES (?,?,?,?,?,?,?,?,?)`)
+          .bind(nom, /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail) ? mail : null, tel || null, dDate, dLieu, dMsg, ip, dAddr, dSiret).run();
         /* alerte e-mail immediate au photographe — la demande est toujours enregistre, le mail ne remplace rien */
         try {
           const EMAIL = ENV && ENV.EMAIL;
@@ -2857,13 +2866,15 @@ export default {
               "Client : " + nom,
               "Telephone : " + (tel || "—"),
               "E-mail : " + (mail || "—"),
-              "Date du événement : " + (dDate || "—"),
+              "Date de l'événement : " + (dDate || "—"),
               "Lieu : " + (dLieu || "—"),
+              "Adresse client : " + (dAddr || "—"),
+              "SIRET : " + (dSiret || "— (particulier)"),
               "",
               "Message :",
               dMsg || "(vide)",
               "",
-              "A traiter ici : https://galerie.laboxasouvenirs.fr/admin/demandes (demande #" + (ins.meta && ins.meta.last_row_id ? ins.meta.last_row_id : "?") + ")",
+              "A traiter ici : https://gestion.laboxasouvenirs.fr/admin/demandes (demande #" + (ins.meta && ins.meta.last_row_id ? ins.meta.last_row_id : "?") + ")",
             ].join("\n");
             await envoyerMail({ to: String((ENV && ENV.ADMIN_EMAIL) || "laboxasouvenirs@gmail.com"), subject: "Nouvelle demande de devis — " + nom, text: lignes, replyTo: String(f.email || "").trim() || undefined });
           }

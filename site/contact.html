@@ -83,6 +83,10 @@
               <input id="f-email" name="email" type="email" autocomplete="email" required>
             </div>
           </div>
+          <div class="field">
+            <label for="f-adresse">Adresse postale *</label>
+            <input id="f-adresse" name="address" type="text" autocomplete="street-address" required placeholder="N°, rue, code postal, ville">
+          </div>
           <div class="field-row">
             <div class="field">
               <label for="f-date">Date de l&#8217;événement</label>
@@ -93,6 +97,33 @@
               <input id="f-lieu" name="lieu" type="text">
             </div>
           </div>
+          <div class="field">
+            <label for="f-siret">SIRET — entreprises uniquement (remplit le nom et l&#8217;adresse tout seul)</label>
+            <input id="f-siret" name="siret" type="text" inputmode="numeric" maxlength="14" placeholder="14 chiffres — laissez vide si vous êtes particulier">
+          </div>
+          <script>
+          (function () {
+            var siret = document.getElementById("f-siret");
+            if (!siret) return;
+            siret.addEventListener("blur", function () {
+              var v = siret.value.replace(/\D/g, "");
+              if (v.length !== 14) return;
+              fetch("https://recherche-entreprises.api.gouv.fr/search?q=" + v)
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                  var r0 = d && d.results && d.results[0];
+                  if (!r0) { alert("SIRET introuvable au registre officiel — vérifiez les chiffres."); return; }
+                  var nom = document.getElementById("f-noms");
+                  if (nom && !nom.dataset.manual) nom.value = r0.nom_complet || nom.value;
+                  var ad = document.getElementById("f-adresse");
+                  if (ad && r0.siege && r0.siege.adresse) ad.value = r0.siege.adresse;
+                })
+                .catch(function () { alert("Registre officiel momentanément indisponible — remplissez le nom et l&#8217;adresse à la main."); });
+            });
+            var nomEl = document.getElementById("f-noms");
+            if (nomEl) nomEl.addEventListener("input", function (e) { e.target.dataset.manual = "1"; });
+          })();
+          </script>
           <div class="field">
             <label for="f-formule">Formule choisie</label>
             <select id="f-formule" name="formule">
@@ -142,6 +173,6 @@
   </div>
 </footer>
 
-<script src="assets/js/main.js?v=1" defer></script>
+<script src="assets/js/main.js?v=2" defer></script>
 </body>
 </html>

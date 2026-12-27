@@ -110,15 +110,26 @@
       e.preventDefault();
       var d = new FormData(form);
       var isEn = (document.documentElement.lang || "fr").indexOf("en") === 0;
+      var adEl = document.getElementById("f-adresse");
+      if (adEl && !String(adEl.value || "").trim()) {
+        adEl.focus();
+        adEl.style.borderColor = "#b3402e";
+        var note0 = document.getElementById("form-note");
+        if (note0) note0.textContent = isEn
+          ? "Postal address is required — it is used for your quote and contract."
+          : "L'adresse postale est obligatoire — elle sert à établir votre devis et votre contrat.";
+        return;
+      }
       var btn = form.querySelector('button[type="submit"], button:not([type])');
       if (btn) { btn.disabled = true; btn.textContent = isEn ? "Sending…" : "Envoi…"; }
       function mailtoFallback() {
         var L = isEn
-          ? ["Name: ", "Phone: ", "Email: ", "Event date: ", "City or venue: ", "Formula: "]
-          : ["Nom du client : ", "Téléphone : ", "E-mail : ", "Date de l'événement : ", "Ville ou lieu : ", "Formule choisie : "];
+          ? ["Name: ", "Phone: ", "Email: ", "Address: ", "SIRET: ", "Event date: ", "City or venue: ", "Formula: "]
+          : ["Nom du client : ", "Téléphone : ", "E-mail : ", "Adresse postale : ", "SIRET : ", "Date de l'événement : ", "Ville ou lieu : ", "Formule choisie : "];
         var lines = [
           L[0] + (d.get("noms") || "—"), L[1] + (d.get("tel") || "—"), L[2] + (d.get("email") || "—"),
-          L[3] + (d.get("date") || "—"), L[4] + (d.get("lieu") || "—"), L[5] + (d.get("formule") || "—"),
+          L[3] + (d.get("address") || "—"), L[4] + (d.get("siret") || "—"),
+          L[5] + (d.get("date") || "—"), L[6] + (d.get("lieu") || "—"), L[7] + (d.get("formule") || "—"),
           "", d.get("message") || ""
         ];
         var subject = (isEn ? "Booking request — " : "Demande de réservation — ") + (d.get("noms") || "La Box à Souvenirs");

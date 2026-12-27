@@ -94,6 +94,37 @@
             </div>
           </div>
           <div class="field">
+            <label for="f-adresse">Postal address *</label>
+            <input id="f-adresse" name="address" type="text" autocomplete="street-address" required placeholder="No, street, postcode, city">
+          </div>
+          <div class="field">
+            <label for="f-siret">SIRET number — companies only (fills in the name and address for you)</label>
+            <input id="f-siret" name="siret" type="text" inputmode="numeric" maxlength="14" placeholder="14 digits — leave empty if you are an individual">
+          </div>
+          <script>
+          (function () {
+            var siret = document.getElementById("f-siret");
+            if (!siret) return;
+            siret.addEventListener("blur", function () {
+              var v = siret.value.replace(/\D/g, "");
+              if (v.length !== 14) return;
+              fetch("https://recherche-entreprises.api.gouv.fr/search?q=" + v)
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                  var r0 = d && d.results && d.results[0];
+                  if (!r0) { alert("SIRET not found in the official register — please double-check the digits."); return; }
+                  var nom = document.getElementById("f-noms");
+                  if (nom && !nom.dataset.manual) nom.value = r0.nom_complet || nom.value;
+                  var ad = document.getElementById("f-adresse");
+                  if (ad && r0.siege && r0.siege.adresse) ad.value = r0.siege.adresse;
+                })
+                .catch(function () { alert("Official register temporarily unavailable — please fill in the name and address by hand."); });
+            });
+            var nomEl = document.getElementById("f-noms");
+            if (nomEl) nomEl.addEventListener("input", function (e) { e.target.dataset.manual = "1"; });
+          })();
+          </script>
+          <div class="field">
             <label for="f-formule">Chosen formula</label>
             <select id="f-formule" name="formule">
               <option value="Essentielle (200 photos, 250 euros)">Essentielle — 200 prints · €250</option>
@@ -142,6 +173,6 @@
   </div>
 </footer>
 
-<script src="../assets/js/main.js?v=1" defer></script>
+<script src="../assets/js/main.js?v=2" defer></script>
 </body>
 </html>
