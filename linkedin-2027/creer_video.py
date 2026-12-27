@@ -19,6 +19,9 @@ def font(name, size):
         if os.path.exists(p): return ImageFont.truetype(p, size)
     return ImageFont.load_default()
 
+LOGOS_DIR = os.path.join(HERE, "..", "..", "PA creation site", "la box", "Logos pro")
+LOGOS = ["images (1).png", "images.png", "logo_rte.jpg", "original.png", "tilques .png"]
+
 F_SERIF = font("serifbig", 200); F_MERCI = font("serifbig", 170); F_TITRE = font("serifbig", 96)
 F_KICK = font("sans", 40); F_SUB = font("sansi", 34); F_CAP = font("sans", 52); F_URL = font("serifbig", 72)
 
@@ -51,10 +54,59 @@ def sc_intro(a):
     spaced(d, W/2, 690, "BORNE PHOTO EN BOIS · SAINT-OMER (62)", F_KICK, OR, 5)
     return im
 
-def sc_annee(a):
+def sc_annee(a, T):
     im, d = blank()
     d.text((W/2, 430), "2027", font=F_SERIF, fill=ENCRE, anchor="mm")
-    spaced(d, W/2, 640, "UNE NOUVELLE ANNÉE D'ÉVÉNEMENTS", F_KICK, OR, 5)
+    spaced(d, W/2, 640, T[0], F_KICK, OR, 5)
+    return im
+
+_logo_cache = []
+def client_logos():
+    if _logo_cache: return _logo_cache
+    from PIL import ImageChops
+    for f in LOGOS:
+        p = os.path.join(LOGOS_DIR, f)
+        if not os.path.exists(p): continue
+        im = Image.open(p).convert("RGBA")
+        fond = Image.new("RGBA", im.size, (255, 255, 255, 255))
+        fond.alpha_composite(im)
+        rgb = fond.convert("RGB")
+        diff = ImageChops.difference(rgb, Image.new("RGB", rgb.size, (255, 255, 255)))
+        bbox = diff.convert("L").point(lambda x: 255 if x > 18 else 0).getbbox()
+        if bbox:
+            m = 10
+            bbox = (max(0, bbox[0]-m), max(0, bbox[1]-m), min(rgb.width, bbox[2]+m), min(rgb.height, bbox[3]+m))
+            rgb = rgb.crop(bbox)
+        _logo_cache.append(rgb)
+    return _logo_cache
+
+def sc_logos(a, T):
+    im, d = blank()
+    tt = 40
+    f = font("sans", tt)
+    while tt > 26 and spaced_w(d, T[0], f, 7) > W - 120:
+        tt -= 2; f = font("sans", tt)
+    spaced(d, W/2, 210, T[0], f, OR, 7)
+    cards = client_logos()
+    CW, CH, gap = 300, 180, 36
+    rows = [cards[:3], cards[3:]]
+    for row, y in zip(rows, (360, 600)):
+        n = len(row)
+        x0 = (W - (n*CW + (n-1)*gap)) // 2
+        for i, lg in enumerate(row):
+            sc = lg.copy(); sc.thumbnail((CW-34, CH-34), Image.LANCZOS)
+            x = x0 + i*(CW+gap)
+            card = Image.new("RGB", (CW, CH), (255, 255, 255))
+            card.paste(sc, ((CW-sc.width)//2, (CH-sc.height)//2))
+            masque = Image.new("L", (CW, CH), 0)
+            ImageDraw.Draw(masque).rounded_rectangle((0, 0, CW-1, CH-1), 18, fill=255)
+            im.paste(card, (x, y), masque)
+            d.rounded_rectangle((x, y, x+CW-1, y+CH-1), 18, outline=(226, 216, 200), width=2)
+    f2 = font("sans", 30)
+    t2 = 30
+    while t2 > 20 and spaced_w(d, T[1], f2, 5) > W - 100:
+        t2 -= 2; f2 = font("sans", t2)
+    spaced(d, W/2, 860, T[1], f2, ENCRE, 5)
     return im
 
 def sc_merci(a, T):
@@ -72,12 +124,16 @@ def sc_bonne(a, T):
 
 def sc_cta(a, T):
     im, d = blank()
-    lg = logo_img(180)
-    im.paste(lg, (int(W/2-90), 250), lg)
-    d.text((W/2, 520), "www.laboxasouvenirs.fr", font=F_URL, fill=ENCRE, anchor="mm")
-    d.line((W/2-240, 600, W/2+240, 600), fill=OR, width=3)
-    spaced(d, W/2, 660, T[0], F_KICK, ENCRE, 4)
-    spaced(d, W/2, 740, T[1], F_KICK, OR, 4)
+    lg = logo_img(170)
+    im.paste(lg, (int(W/2-85), 220), lg)
+    d.text((W/2, 490), "www.laboxasouvenirs.fr", font=F_URL, fill=ENCRE, anchor="mm")
+    d.line((W/2-240, 570, W/2+240, 570), fill=OR, width=3)
+    for y, txt, col, base in ((640, T[0], OR, 34), (715, T[1], ENCRE, 28), (790, T[2], ENCRE, 28)):
+        f = font("sans", base)
+        t = base
+        while t > 18 and spaced_w(d, txt, f, 4) > W - 100:
+            t -= 2; f = font("sans", t)
+        spaced(d, W/2, y, txt, f, col, 4)
     return im
 
 # ---------- scenes photo (Ken Burns) ----------
@@ -141,20 +197,22 @@ def sc_logo_photo(a, nom, cap1, cap2):
 
 TEXTS = {
  "fr": dict(
+   annee=("POUR VOS ÉVÉNEMENTS D'ENTREPRISE",),
    merc=("À toutes les entreprises qui nous ont fait confiance",),
    bonne=("BONNE ANNÉE",),
-   cta=("DEVIS GRATUIT SOUS 24 H · 06 72 51 52 68", "SÉMINAIRES · CSE · INAUGURATIONS"),
-   photos=[("img_3426","SÉMINAIRES & CONVENSIONS"),
-           ("img_4792","INAUGURATIONS & MAGASINS"),("img_4788","SALONS & PORTES OUVERTES"),
-           ("img_5064","FÊTES DE CSE"),("img_7470","ET LES FAMILLES AUSSI, BIEN SÛR")],
+   cta=("NOUVEAU SITE — PAGE PROFESSIONNELS DÉDIÉE", "DEVIS GRATUIT SOUS 24 H · 06 72 51 52 68", "SÉMINAIRES · CSE · INAUGURATIONS"),
+   photos=[("img_4792","SÉMINAIRES & CONVENSIONS"),("img_5064","SALONS & PORTRAITS DE RÉSEAU"),
+           ("img_4788","SOIRÉES D'ENTREPRISE"),("img_4789","INAUGURATIONS & MAGASINS")],
+   logos=("ELLES NOUS FONT CONFIANCE", "HÔTELLERIE · DISTRIBUTION · INDUSTRIE · AGRICULTURE"),
    logo=("VOTRE LOGO", "SUR CHAQUE PHOTO")),
  "en": dict(
+   annee=("FOR YOUR CORPORATE EVENTS",),
    merc=("To every business that trusted us this year",),
    bonne=("HAPPY NEW YEAR",),
-   cta=("FREE QUOTE WITHIN 24 H · +33 6 72 51 52 68", "SEMINARS · CHRISTMAS PARTIES · OPENINGS"),
-   photos=[("img_3426","SEMINARS & CONFERENCES"),
-           ("img_4792","OPENINGS & STORE LAUNCHES"),("img_4788","TRADE SHOWS"),
-           ("img_5064","STAFF COMMITTEE EVENTS"),("img_7470","AND FAMILY EVENTS TOO")],
+   cta=("NEW WEBSITE — DEDICATED BUSINESS PAGE", "FREE QUOTE WITHIN 24 H · +33 6 72 51 52 68", "SEMINARS · HOLIDAY PARTIES · OPENINGS"),
+   photos=[("img_4792","SEMINARS & CONVENTIONS"),("img_5064","TRADE SHOWS & NETWORK EVENTS"),
+           ("img_4788","CORPORATE EVENINGS"),("img_4789","OPENINGS & STORE LAUNCHES")],
+   logos=("THEY TRUST US", "HOSPITALITY · RETAIL · INDUSTRY · AGRICULTURE"),
    logo=("YOUR LOGO", "ON EVERY PRINT")),
 }
 
@@ -162,10 +220,11 @@ def build(lang, out):
     T = TEXTS[lang]
     scenes = []
     scenes.append((1.9, lambda a: sc_intro(a)))
-    scenes.append((1.6, lambda a: sc_annee(a)))
+    scenes.append((1.6, lambda a: sc_annee(a, T["annee"])))
     for i, (nom, cap) in enumerate(T["photos"]):
         pan = 1 if i % 2 else -1
         scenes.append((1.55, (lambda n, c, p: (lambda a: sc_photo(a, n, c, 1.0, 1.14, p)))(nom, cap, pan)))
+    scenes.append((3.2, lambda a: sc_logos(a, T["logos"])))
     scenes.append((3.4, lambda a: sc_logo_photo(a, "img_4793", T["logo"][0], T["logo"][1])))
     scenes.append((2.3, lambda a: sc_merci(a, T["merc"])))
     scenes.append((1.9, lambda a: sc_bonne(a, T["bonne"])))
